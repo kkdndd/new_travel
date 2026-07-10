@@ -1,0 +1,14 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "dkholdings-travel-expense",
+  "main": "src/index.js",
+  "compatibility_date": "2026-07-10",
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS"
+  },
+  // KAKAO_REST_API_KEY는 여기 넣지 않습니다. 반드시 시크릿으로 등록하세요:
+  //   npx wrangler secret put KAKAO_REST_API_KEY
+  // CORS를 특정 도메인으로 좁히고 싶으면 아래 vars에 CORS_ALLOWED_ORIGIN을 추가하세요.
+  "vars": {}
+}

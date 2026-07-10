@@ -1,0 +1,2078 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>대교홀딩스 출장비 정산</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script type="text/javascript" src="//dapi.kakao.com/v2/maps/sdk.js?appkey=38e0ad30ba2fbda393ecae50943972b7"></script>
+<style>
+  body { font-family: 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif; }
+
+  .form-input {
+    width: 100%; padding: 9px 12px; border: 1px solid #d1d5db;
+    border-radius: 8px; font-size: 14px; color: #111827;
+    transition: border-color 0.15s, box-shadow 0.15s; background: white;
+    box-sizing: border-box;
+  }
+  .form-input:focus { outline: none; border-color: #2563eb; box-shadow: 0 0 0 3px rgba(37,99,235,0.12); }
+
+  .card {
+    background: white; border-radius: 14px;
+    box-shadow: 0 1px 4px rgba(0,0,0,0.08), 0 0 0 1px rgba(0,0,0,0.04);
+    margin-bottom: 16px; padding: 22px 24px;
+  }
+  .card-title { font-size: 15px; font-weight: 700; color: #111827; margin-bottom: 16px; }
+
+  .btn { padding: 9px 18px; border-radius: 8px; font-size: 14px; font-weight: 600; cursor: pointer; transition: all 0.15s; border: none; }
+  .btn-blue { background: #1e40af; color: white; }
+  .btn-blue:hover { background: #1d4ed8; }
+  .btn-gray { background: #f3f4f6; color: #374151; border: 1px solid #e5e7eb; }
+  .btn-gray:hover { background: #e5e7eb; }
+  .btn-orange { background: #fff7ed; color: #c2410c; border: 1px solid #fed7aa; font-size: 12px; padding: 7px 12px; }
+  .btn-orange:hover { background: #ffedd5; }
+
+  /* 주소 검색 드롭다운 */
+  .addr-wrap { flex: 1; min-width: 0; }
+  .addr-relative { position: relative; }
+  .addr-dropdown {
+    position: absolute; top: calc(100% + 3px); left: 0; right: 0;
+    background: white; border: 1px solid #d1d5db; border-radius: 10px;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.13); z-index: 500;
+    max-height: 260px; overflow-y: auto; padding: 4px 0; list-style: none; margin: 0;
+  }
+  .addr-dropdown.hidden { display: none; }
+  .addr-item {
+    padding: 9px 14px; cursor: pointer; font-size: 13px;
+    display: flex; flex-direction: column; gap: 2px;
+    border-bottom: 1px solid #f3f4f6; transition: background 0.1s;
+  }
+  .addr-item:last-child { border-bottom: none; }
+  .addr-item:hover, .addr-item.focused { background: #eff6ff; }
+  .addr-name { font-weight: 600; color: #111827; font-size: 13px; }
+  .addr-sub  { color: #6b7280; font-size: 11px; }
+  .addr-cat  { color: #9ca3af; font-size: 10px; }
+  .addr-status { padding: 11px 14px; font-size: 13px; color: #9ca3af; text-align: center; }
+
+  .addr-tag {
+    display: flex; align-items: center; gap: 5px; margin-top: 4px;
+    padding: 4px 10px; background: #eff6ff; border: 1px solid #bfdbfe;
+    border-radius: 6px; font-size: 12px; color: #1d4ed8; font-weight: 500;
+  }
+  .btn-search {
+    padding: 9px 12px; border-radius: 8px; font-size: 12px; font-weight: 600;
+    cursor: pointer; background: #f3f4f6; color: #374151;
+    border: 1px solid #e5e7eb; white-space: nowrap; flex-shrink: 0;
+    transition: background 0.15s;
+  }
+  .btn-search:hover { background: #e5e7eb; }
+
+  /* Route builder */
+  .route-row { display: flex; align-items: flex-start; gap: 10px; margin-bottom: 10px; }
+  .route-connector { display: flex; flex-direction: column; align-items: center; width: 32px; flex-shrink: 0; padding-top: 4px; }
+  .route-dot { width: 32px; height: 32px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700; flex-shrink: 0; }
+  .dot-green { background: #dcfce7; color: #15803d; }
+  .dot-blue  { background: #dbeafe; color: #1d4ed8; }
+  .dot-red   { background: #fee2e2; color: #b91c1c; }
+  .route-line { width: 2px; height: 18px; background: #d1d5db; margin-top: 3px; }
+
+  /* Result */
+  .result-row { display: flex; justify-content: space-between; align-items: center; padding: 10px 0; border-bottom: 1px solid #f3f4f6; }
+  .result-row:last-child { border-bottom: none; }
+  .result-sub { display: flex; justify-content: space-between; padding: 4px 0 4px 20px; }
+  .total-box { background: linear-gradient(135deg, #1e40af, #1e3a8a); color: white; border-radius: 12px; padding: 20px 24px; margin-top: 12px; display: flex; justify-content: space-between; align-items: center; }
+
+  .badge { display: inline-flex; align-items: center; padding: 3px 10px; border-radius: 99px; font-size: 12px; font-weight: 600; }
+  .badge-blue   { background: #dbeafe; color: #1e40af; }
+  .badge-purple { background: #ede9fe; color: #6d28d9; }
+  .badge-orange { background: #fff7ed; color: #c2410c; }
+
+  .alert { padding: 10px 14px; border-radius: 8px; font-size: 13px; margin-top: 8px; }
+  .alert-green  { background: #f0fdf4; border: 1px solid #bbf7d0; color: #166534; }
+  .alert-red    { background: #fef2f2; border: 1px solid #fecaca; color: #991b1b; }
+  .alert-yellow { background: #fefce8; border: 1px solid #fde68a; color: #92400e; }
+  .alert-blue   { background: #eff6ff; border: 1px solid #bfdbfe; color: #1e40af; }
+
+  .transport-tab { padding: 8px 20px; border-radius: 8px; font-size: 14px; font-weight: 600; cursor: pointer; transition: all 0.15s; border: 2px solid transparent; }
+  .transport-tab.active   { background: #1e40af; color: white; border-color: #1e40af; }
+  .transport-tab.inactive { background: white; color: #6b7280; border-color: #e5e7eb; }
+
+  .trip-mode-btn {
+    padding: 5px 14px; border-radius: 999px; font-size: 12px; font-weight: 600;
+    cursor: pointer; border: 1px solid #e5e7eb; background: white; color: #6b7280;
+    transition: all 0.15s;
+  }
+  .trip-mode-btn.active { background: #1e40af; color: white; border-color: #1e40af; }
+  .trip-mode-btn:hover:not(.active) { background: #f3f4f6; }
+
+  .top-bar { position: sticky; top: 0; z-index: 100; background: white; border-bottom: 1px solid #e5e7eb; }
+
+  @media print {
+    .no-print { display: none !important; }
+    body { background: white; font-size: 12px; }
+    .card { box-shadow: none; border: 1px solid #e5e7eb; margin-bottom: 12px; padding: 14px; page-break-inside: avoid; }
+    .total-box { background: #1e40af !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    .page-header-print { display: block !important; }
+  }
+  .page-header-print { display: none; }
+
+  /* 출장 유형 탭 */
+  .trip-tab {
+    flex:1; padding:12px 0; font-size:15px; font-weight:700; border:none; cursor:pointer;
+    border-bottom:3px solid transparent; background:transparent; transition:all 0.15s; color:#9ca3af;
+  }
+  .trip-tab.active { color:#1e40af; border-bottom-color:#1e40af; }
+  .trip-tab:hover:not(.active) { color:#374151; }
+</style>
+</head>
+<body class="bg-gray-50 min-h-screen">
+
+<!-- Top Bar -->
+<div class="top-bar no-print">
+  <div class="max-w-3xl mx-auto px-4 py-3 flex items-center justify-between">
+    <div class="flex items-center gap-3">
+      <div>
+        <div class="font-bold text-gray-900 text-sm leading-tight">대교홀딩스 출장비 정산</div>
+        <div class="text-xs text-gray-400">여비규정 기준 (2026.01.01 개정)</div>
+      </div>
+    </div>
+    <div class="flex gap-2">
+      <button onclick="openRegs()" class="btn btn-gray text-xs">📋 여비규정</button>
+      <button onclick="window.print()" class="btn btn-gray text-xs">🖨️ 인쇄/PDF</button>
+      <button onclick="resetForm()" class="btn btn-gray text-xs">🔄 초기화</button>
+    </div>
+  </div>
+</div>
+
+<div class="page-header-print text-center py-4 border-b mb-4">
+  <h1 style="font-size:20px;font-weight:700;color:#1e40af;">대교홀딩스 출장비 정산서</h1>
+  <p style="font-size:12px;color:#6b7280;margin-top:4px;">여비규정 기준 (2026.01.01 개정)</p>
+</div>
+
+<div class="max-w-3xl mx-auto px-4 py-5">
+
+  <!-- 출장 유형 탭 -->
+  <div class="bg-white rounded-2xl shadow-sm mb-4 flex border border-gray-100 overflow-hidden no-print">
+    <button class="trip-tab active" id="tabTripDom" onclick="switchTripType('domestic')">🇰🇷 국내출장</button>
+    <button class="trip-tab" id="tabTripOvs" onclick="switchTripType('overseas')">✈️ 해외출장</button>
+  </div>
+
+  <!-- ① 출장자 정보 (공통) -->
+  <div class="card">
+    <div class="card-title">① 출장자 정보</div>
+    <div class="grid grid-cols-3 gap-3 mb-3">
+      <div>
+        <label class="block text-xs font-semibold text-gray-600 mb-1">성명</label>
+        <input type="text" id="empName" placeholder="홍길동" class="form-input">
+      </div>
+      <div>
+        <label class="block text-xs font-semibold text-gray-600 mb-1">직급</label>
+        <select id="empGrade" onchange="onGradeChange()" class="form-input">
+          <option value="chairman">회장</option>
+          <option value="ceo">대표</option>
+          <option value="executive">임원</option>
+          <option value="staff" selected>직원</option>
+        </select>
+      </div>
+      <div>
+        <label class="block text-xs font-semibold text-gray-600 mb-1">소속 부서</label>
+        <input type="text" id="empDept" placeholder="경영전략팀" class="form-input">
+      </div>
+    </div>
+    <div>
+      <label class="block text-xs font-semibold text-gray-600 mb-1">출장 목적</label>
+      <input type="text" id="tripPurpose" placeholder="출장 목적을 입력하세요" class="form-input">
+    </div>
+  </div>
+
+  <!-- ════ 국내출장 폼 ════ -->
+  <div id="domesticForm">
+
+  <!-- ② 출장 기간 -->
+  <div class="card">
+    <div class="card-title">② 출장 기간</div>
+    <div class="grid grid-cols-4 gap-3 items-end">
+      <div>
+        <label class="block text-xs font-semibold text-gray-600 mb-1">출발일</label>
+        <input type="date" id="departDate" onchange="updateDays()" class="form-input">
+      </div>
+      <div>
+        <label class="block text-xs font-semibold text-gray-600 mb-1">귀임일</label>
+        <input type="date" id="returnDate" onchange="updateDays()" class="form-input">
+      </div>
+      <div>
+        <label class="block text-xs font-semibold text-gray-600 mb-1">출장일수</label>
+        <div class="flex items-center h-[39px]">
+          <span class="badge badge-blue text-sm" id="tripDaysLabel">- 일</span>
+        </div>
+      </div>
+      <div>
+        <label class="block text-xs font-semibold text-gray-600 mb-1">숙박일수</label>
+        <div class="flex items-center h-[39px]">
+          <span class="badge badge-purple text-sm" id="stayNightsLabel">- 박</span>
+        </div>
+      </div>
+    </div>
+    <div id="longStayNote"  class="alert alert-yellow mt-3 hidden text-xs">⚠️ <strong>장기출장 감액 적용:</strong> 16일 이후부터 여비 정액의 20% 감액 (규정 제14조)</div>
+    <div id="sameDayNote"   class="alert alert-blue   mt-3 hidden text-xs">ℹ️ <strong>당일출장:</strong> 교통비 + 일비만 지급됩니다 (숙박비 없음)</div>
+  </div>
+
+  <!-- ③ 교통비 -->
+  <div class="card">
+    <div class="card-title">③ 교통비</div>
+
+    <!-- 자기차량 먼저 -->
+    <div class="flex gap-2 mb-5 no-print">
+      <button onclick="setTransport('private')" id="tabPrivate" class="transport-tab active">🚗 자기차량</button>
+      <button onclick="setTransport('public')"  id="tabPublic"  class="transport-tab inactive">🚆 대중교통</button>
+    </div>
+
+    <!-- 자기차량 (기본) -->
+    <div id="sectionPrivate">
+
+      <!-- 차량 유종 -->
+      <div class="grid grid-cols-2 gap-3 mb-5">
+        <div>
+          <label class="block text-xs font-semibold text-gray-600 mb-1">차량 유종</label>
+          <select id="fuelType" onchange="onFuelTypeChange()" class="form-input">
+            <option value="gasoline">휘발유 (연비 11.97 km/L)</option>
+            <option value="diesel">경유 (연비 12.52 km/L)</option>
+            <option value="lpg">LPG (연비 8.83 km/L)</option>
+            <option value="hybrid">하이브리드 (연비 15.37 km/L)</option>
+            <option value="plugin">플러그인 하이브리드 (연비 10.61 km/L)</option>
+            <option value="electric">전기 (전비 5.22 km/kWh)</option>
+            <option value="hydrogen">수소 (연비 94.9 km/kg)</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-gray-600 mb-1">규정 연비/전비</label>
+          <input type="number" id="fuelEfficiency" value="11.97" step="0.01" min="0.01" oninput="calc()" class="form-input">
+          <p class="text-xs text-gray-400 mt-1">규정 기준 자동 입력 (수정 가능)</p>
+        </div>
+      </div>
+
+      <!-- 행선지 -->
+      <div class="mb-3">
+        <div class="flex items-center justify-between mb-3">
+          <label class="text-xs font-semibold text-gray-600">행선지</label>
+          <span class="text-xs text-gray-400">장소명·주소·건물명 모두 검색 가능</span>
+        </div>
+
+        <!-- 출발지 -->
+        <div class="route-row">
+          <div class="route-connector">
+            <div class="route-dot dot-green" style="font-size:9px;">출발지</div>
+            <div class="route-line"></div>
+          </div>
+          <div class="addr-wrap">
+            <div class="addr-relative">
+              <input type="text" id="origin" placeholder="출발지 검색" class="form-input"
+                oninput="addrInput('origin')" autocomplete="off">
+              <ul id="origin_dd" class="addr-dropdown hidden"></ul>
+            </div>
+            <div id="origin_tag" class="addr-tag hidden">📍 <span id="origin_tag_text"></span></div>
+          </div>
+        </div>
+
+        <!-- 경유지 컨테이너 -->
+        <div id="waypointContainer"></div>
+
+        <!-- 도착지 -->
+        <div class="route-row">
+          <div class="route-connector">
+            <div class="route-dot dot-red" style="font-size:9px;">도착지</div>
+          </div>
+          <div class="addr-wrap">
+            <div class="addr-relative">
+              <input type="text" id="destination" placeholder="도착지 검색" class="form-input"
+                oninput="addrInput('destination')" autocomplete="off">
+              <ul id="destination_dd" class="addr-dropdown hidden"></ul>
+            </div>
+            <div id="destination_tag" class="addr-tag hidden">📍 <span id="destination_tag_text"></span></div>
+          </div>
+        </div>
+
+        <div class="mt-3 no-print">
+          <div class="flex items-center gap-2">
+            <span class="text-xs font-semibold text-gray-600">경로 계산 방식</span>
+            <button type="button" onclick="setRouteTripMode('round')" id="tripModeRound" class="trip-mode-btn active">왕복</button>
+            <button type="button" onclick="setRouteTripMode('oneway')" id="tripModeOneway" class="trip-mode-btn">편도</button>
+          </div>
+          <p class="text-xs text-gray-400 mt-1">출발지와 도착지가 다르거나, 출발경로와 도착경로가 다를 경우 편도를 선택해주세요.</p>
+        </div>
+
+        <div class="flex gap-2 mt-3 no-print">
+          <button onclick="addWaypoint()" id="btnAddWaypoint" class="btn btn-gray text-xs">+ 경유지 추가 (<span id="waypointCountLabel">0</span>/5)</button>
+          <button onclick="calculateRouteDistance()" id="btnCalcRoute" type="button" class="btn btn-blue flex-1 text-xs">🚗 경로·거리 계산 (왕복)</button>
+        </div>
+
+        <div id="routeCalcError" class="alert alert-red hidden"></div>
+        <div id="routeCalcResult" class="alert alert-green hidden"></div>
+
+        <div id="routeMap" class="mt-3 rounded-lg border border-gray-200 no-print" style="height:300px;width:100%;"></div>
+      </div>
+
+      <!-- 유류비 입력 -->
+      <div class="grid grid-cols-3 gap-3 mb-4">
+        <div>
+          <label class="block text-xs font-semibold text-gray-600 mb-1">운행거리 (km)</label>
+          <input type="number" id="distance" placeholder="경로 계산 시 자동 입력 (직접 수정 가능)" min="0" step="0.1" oninput="calc()" class="form-input">
+          <p class="text-xs text-gray-400 mt-1">위 "경로·거리 계산" 버튼으로 자동 입력되며, 직접 수정할 수 있습니다.</p>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-gray-600 mb-1">
+            유가 <span id="fuelPriceUnit" class="font-normal text-gray-400">(원/L)</span>
+          </label>
+          <div class="flex gap-1">
+            <input type="text" inputmode="numeric" id="fuelPrice" placeholder="0" oninput="calc()" class="form-input flex-1 comma-num">
+            <span id="fuelPriceBtn" class="no-print">
+              <button onclick="fetchOpinetPrice()" class="btn-orange btn flex-shrink-0">오피넷</button>
+            </span>
+          </div>
+          <p class="text-xs text-gray-400 mt-1" id="opinetDateLabel"></p>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-gray-600 mb-1">통행료 (원)</label>
+          <input type="text" inputmode="numeric" id="tollCost" placeholder="0" oninput="calc()" class="form-input comma-num">
+          <p class="text-xs text-gray-400 mt-1">전액 실비 정산</p>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-3 gap-3 mb-2">
+        <div>
+          <label class="block text-xs font-semibold text-gray-600 mb-1">주차비 (원)</label>
+          <input type="text" inputmode="numeric" id="parkingCost" placeholder="0" oninput="calc()" class="form-input comma-num">
+          <p class="text-xs text-gray-400 mt-1">전액 실비 정산</p>
+        </div>
+        <div class="col-span-2">
+          <label class="block text-xs font-semibold text-gray-600 mb-1">유류비 계산 내역</label>
+          <div class="h-[39px] flex items-center px-3 bg-blue-50 border border-blue-200 rounded-lg text-xs font-mono text-blue-900">
+            <span id="fuelPreviewText" class="text-gray-400">거리·유가·연비를 입력하면 자동 계산됩니다</span>
+          </div>
+          <p class="text-xs text-gray-400 mt-1">공식: 거리 × 유가 ÷ 연비 × 1.5 (감가상각 포함)</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- 대중교통 -->
+    <div id="sectionPublic" class="hidden">
+      <div class="max-w-xs">
+        <label class="block text-xs font-semibold text-gray-600 mb-1">교통비 (원)</label>
+        <input type="text" inputmode="numeric" id="publicCost" placeholder="0" oninput="calc()" class="form-input comma-num">
+        <p class="text-xs text-gray-400 mt-1">KTX·새마을호·우등고속 실비 | 긴급 시 항공 가능</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- ④ 숙박비 -->
+  <div class="card">
+    <div class="card-title">④ 숙박비</div>
+    <div class="grid grid-cols-4 gap-3 items-start">
+      <div>
+        <label class="block text-xs font-semibold text-gray-600 mb-1">숙박비 합계 (원)</label>
+        <input type="text" inputmode="numeric" id="accommodationCost" placeholder="0" oninput="calc()" class="form-input comma-num">
+      </div>
+      <div>
+        <label class="block text-xs font-semibold text-gray-600 mb-1">숙박 일수</label>
+        <input type="number" id="stayDays" placeholder="0" min="0" oninput="calc()" class="form-input">
+        <p class="text-xs text-gray-400 mt-1">귀임일 입력 시 자동 설정</p>
+      </div>
+      <div>
+        <label class="block text-xs font-semibold text-gray-600 mb-1">1박당 숙박비</label>
+        <div class="h-[39px] flex items-center px-3 bg-gray-50 border border-gray-200 rounded-lg text-xs font-semibold text-gray-700" id="perNightLabel">-</div>
+        <p class="text-xs text-gray-400 mt-1">합계 ÷ 숙박 일수</p>
+      </div>
+      <div>
+        <label class="block text-xs font-semibold text-gray-600 mb-1">상한선</label>
+        <div class="h-[39px] flex items-center">
+          <span id="accommodationLimitLabel" class="badge badge-orange">직원: 100,000원/박</span>
+        </div>
+        <p class="text-xs text-gray-400 mt-1">실비 정산 원칙, 상한 이내</p>
+      </div>
+    </div>
+    <div id="accommodationWarn" class="alert alert-red mt-3 text-xs hidden">
+      ⚠️ 1박당 숙박비가 상한선을 초과합니다. 상한선 금액으로 정산됩니다.
+    </div>
+  </div>
+
+  <!-- ⑤ 정산 결과 -->
+  <div class="card">
+    <div class="card-title">⑤ 정산 결과</div>
+
+    <div class="result-row">
+      <span class="text-sm font-medium text-gray-700">교통비</span>
+      <span class="font-semibold text-gray-900" id="r_transport">0원</span>
+    </div>
+    <div class="result-sub" id="r_fuel_row" style="display:none">
+      <span class="text-xs text-gray-500">└ 유류비 (연료비 × 1.5)</span>
+      <span class="text-xs font-medium text-gray-700" id="r_fuel">0원</span>
+    </div>
+    <div class="result-sub" id="r_toll_row" style="display:none">
+      <span class="text-xs text-gray-500">└ 통행료</span>
+      <span class="text-xs font-medium text-gray-700" id="r_toll">0원</span>
+    </div>
+    <div class="result-sub" id="r_parking_row" style="display:none">
+      <span class="text-xs text-gray-500">└ 주차비</span>
+      <span class="text-xs font-medium text-gray-700" id="r_parking">0원</span>
+    </div>
+
+    <div class="result-row">
+      <span class="text-sm font-medium text-gray-700">숙박비</span>
+      <span class="font-semibold text-gray-900" id="r_accommodation">0원</span>
+    </div>
+    <div class="result-sub" id="r_accom_detail_row" style="display:none">
+      <span class="text-xs text-gray-500" id="r_accom_detail"></span>
+    </div>
+
+    <div class="result-row">
+      <div class="flex items-center gap-2">
+        <span class="text-sm font-medium text-gray-700">일비</span>
+        <span class="text-xs text-gray-400" id="r_daily_info"></span>
+      </div>
+      <span class="font-semibold text-gray-900" id="r_daily">0원</span>
+    </div>
+
+    <div class="total-box">
+      <div>
+        <div class="text-blue-200 text-sm font-medium mb-1">총 정산 금액</div>
+        <div class="text-xs text-blue-300" id="r_breakdown"></div>
+      </div>
+      <div class="text-3xl font-bold" id="r_total">0원</div>
+    </div>
+
+    <div id="longStayResult" class="alert alert-yellow mt-3 text-xs hidden">
+      ⚠️ 장기출장: 16일 이후분 일비·숙박비는 20% 감액된 금액입니다.
+    </div>
+  </div>
+
+  <!-- 비고 -->
+  <div class="card">
+    <div class="card-title">비고 / 특이사항</div>
+    <textarea id="notes" rows="3" placeholder="특이사항, 회의식대 승인 여부 등" class="form-input" style="resize:vertical;height:auto;"></textarea>
+  </div>
+
+  </div><!-- /domesticForm -->
+
+  <!-- ════ 해외출장 폼 ════ -->
+  <div id="overseasForm" class="hidden">
+
+  <!-- ② 출장 기간 -->
+  <div class="card">
+    <div class="card-title">② 출장 기간</div>
+    <div class="grid grid-cols-4 gap-3 items-end">
+      <div>
+        <label class="block text-xs font-semibold text-gray-600 mb-1">출발일</label>
+        <input type="date" id="o_departDate" onchange="o_updateDays()" class="form-input">
+      </div>
+      <div>
+        <label class="block text-xs font-semibold text-gray-600 mb-1">귀국일</label>
+        <input type="date" id="o_returnDate" onchange="o_updateDays()" class="form-input">
+      </div>
+      <div>
+        <label class="block text-xs font-semibold text-gray-600 mb-1">출장일수</label>
+        <div class="flex items-center h-[39px]">
+          <span class="badge badge-blue text-sm" id="o_tripDaysLabel">- 일</span>
+        </div>
+      </div>
+      <div>
+        <label class="block text-xs font-semibold text-gray-600 mb-1">숙박일수</label>
+        <div class="flex items-center h-[39px]">
+          <span class="badge badge-purple text-sm" id="o_stayNightsLabel">- 박</span>
+        </div>
+      </div>
+    </div>
+    <div id="o_longStayNote" class="alert alert-yellow mt-3 hidden text-xs">⚠️ <strong>장기출장 감액 적용:</strong> 30일 이상 시 일비·숙박비의 30% 지급 (규정 제17조)</div>
+  </div>
+
+  <!-- ③ 출장지 구분 -->
+  <div class="card">
+    <div class="card-title">③ 출장지 구분</div>
+    <div class="grid grid-cols-2 gap-3 mb-3">
+      <div>
+        <label class="block text-xs font-semibold text-gray-600 mb-1">출장 국가/도시</label>
+        <input type="text" id="o_destination" placeholder="예) 미국 뉴욕, 일본 도쿄" class="form-input">
+      </div>
+      <div>
+        <label class="block text-xs font-semibold text-gray-600 mb-1">지역 구분</label>
+        <select id="o_region" onchange="o_updateRegion()" class="form-input">
+          <option value="gapji_usd">갑지 — 북미·유럽·홍콩·오세아니아 (USD)</option>
+          <option value="japan_jpy">일본 (JPY)</option>
+          <option value="eulji_usd">을지 — 기타 지역 (USD, 갑지 상한 이내)</option>
+        </select>
+      </div>
+    </div>
+    <div class="grid grid-cols-2 gap-3 mb-3">
+      <div>
+        <label class="block text-xs font-semibold text-gray-600 mb-1">항공 구분</label>
+        <select id="o_flightType" onchange="o_calc()" class="form-input">
+          <option value="long">장거리 (비행 3시간 이상)</option>
+          <option value="short">단거리 (비행 3시간 미만)</option>
+        </select>
+      </div>
+    </div>
+    <div class="grid grid-cols-2 gap-3">
+      <div>
+        <label class="block text-xs font-semibold text-gray-600 mb-1">USD → KRW 환율</label>
+        <div class="flex gap-2 items-center">
+          <input type="text" inputmode="numeric" id="o_usdRate" placeholder="1,400" oninput="o_calc()" class="form-input flex-1 comma-num">
+          <span class="text-xs text-gray-500 whitespace-nowrap">원/USD</span>
+        </div>
+        <p class="text-xs text-gray-400 mt-1">미입력 시 1,400 적용</p>
+      </div>
+      <div>
+        <label class="block text-xs font-semibold text-gray-600 mb-1">JPY → KRW 환율</label>
+        <div class="flex gap-2 items-center">
+          <input type="number" id="o_jpyRate" placeholder="950" min="1" step="1" oninput="o_calc()" class="form-input flex-1">
+          <span class="text-xs text-gray-500 whitespace-nowrap">원/100JPY</span>
+        </div>
+        <p class="text-xs text-gray-400 mt-1">미입력 시 950 적용</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- ④ 교통비 -->
+  <div class="card">
+    <div class="card-title">④ 교통비</div>
+    <div class="grid grid-cols-2 gap-3">
+      <div>
+        <label class="block text-xs font-semibold text-gray-600 mb-1">항공료</label>
+        <div class="flex gap-1">
+          <select id="o_transportCur" onchange="o_calc()" class="form-input" style="width:72px;flex-shrink:0;padding-left:6px;padding-right:4px">
+            <option value="KRW" selected>KRW</option>
+            <option value="USD">USD</option>
+            <option value="JPY">JPY</option>
+          </select>
+          <input type="text" inputmode="numeric" id="o_transportCost" placeholder="0" oninput="o_calc()" class="form-input flex-1 comma-num">
+        </div>
+        <p class="text-xs text-gray-400 mt-1">항공료 또는 선박료 실비</p>
+      </div>
+      <div>
+        <label class="block text-xs font-semibold text-gray-600 mb-1">적용 좌석 등급</label>
+        <div class="flex flex-wrap items-center gap-x-2 gap-y-1 px-3 py-2 bg-blue-50 border border-blue-200 rounded-lg text-xs font-semibold text-blue-900" style="min-height:39px" id="o_classLabel">직원&nbsp;&nbsp;Economy Class</div>
+      </div>
+    </div>
+    <p class="text-xs text-gray-400 mt-2">※ 교통비(항공편)의 지급은 비행시간 기준 3시간 미만을 단거리로 함</p>
+  </div>
+
+  <!-- ⑤ 숙박비 -->
+  <div class="card">
+    <div class="card-title">⑤ 숙박비</div>
+    <div class="grid gap-3 items-start" style="grid-template-columns: 3fr 1fr 5fr 3fr;">
+      <div>
+        <label class="block text-xs font-semibold text-gray-600 mb-1">숙박 합계</label>
+        <div class="flex gap-1">
+          <select id="o_accomCur" onchange="o_calc()" class="form-input" style="width:72px;flex-shrink:0;padding-left:6px;padding-right:4px">
+            <option value="KRW" selected>KRW</option>
+            <option value="USD">USD</option>
+            <option value="JPY">JPY</option>
+          </select>
+          <input type="text" inputmode="numeric" id="o_accommodationCost" placeholder="0" oninput="o_calc()" class="form-input flex-1 comma-num">
+        </div>
+      </div>
+      <div>
+        <label class="block text-xs font-semibold text-gray-600 mb-1">숙박 일수</label>
+        <input type="number" id="o_stayDays" placeholder="0" min="0" oninput="o_calc()" class="form-input">
+
+      </div>
+      <div>
+        <label class="block text-xs font-semibold text-gray-600 mb-1">1박당 숙박비</label>
+        <div class="h-[39px] flex items-center px-3 bg-gray-50 border border-gray-200 rounded-lg text-xs font-semibold text-gray-700" id="o_perNightLabel">-</div>
+        <p class="text-xs text-gray-400 mt-1">합계 ÷ 숙박 일수</p>
+      </div>
+      <div>
+        <label class="block text-xs font-semibold text-gray-600 mb-1">상한선</label>
+        <div class="h-[39px] flex items-center">
+          <span id="o_accommodationLimitLabel" class="badge badge-orange text-xs">-</span>
+        </div>
+        <p class="text-xs text-gray-400 mt-1">실비 정산 원칙, 상한 이내</p>
+      </div>
+    </div>
+    <div id="o_accommodationWarn" class="alert alert-red mt-3 text-xs hidden">
+      ⚠️ 1박당 숙박비가 상한선을 초과합니다. 상한선 금액으로 정산됩니다.
+    </div>
+    <div id="o_accomNote2p1" class="alert alert-blue mt-3 text-xs hidden">
+      ℹ️ <strong>직원 숙박:</strong> 2인 1실 원칙 (남녀 제외)
+    </div>
+  </div>
+
+  <!-- ⑥ 일비 -->
+  <div class="card">
+    <div class="card-title">⑥ 일비</div>
+    <div class="grid grid-cols-3 gap-3 items-start">
+      <div>
+        <label class="block text-xs font-semibold text-gray-600 mb-1">1일 일비 단가</label>
+        <div class="h-[39px] flex items-center px-3 bg-green-50 border border-green-200 rounded-lg text-sm font-bold text-green-900" id="o_dailyRateLabel">-</div>
+        <p class="text-xs text-gray-400 mt-1">규정 기준 자동 적용</p>
+      </div>
+      <div>
+        <label class="block text-xs font-semibold text-gray-600 mb-1">출장 일수</label>
+        <div class="h-[39px] flex items-center px-3 bg-gray-50 border border-gray-200 rounded-lg text-sm font-semibold text-gray-700" id="o_dailyDaysLabel">-일</div>
+        <p class="text-xs text-gray-400 mt-1">출국일·입국일 포함</p>
+      </div>
+      <div>
+        <label class="block text-xs font-semibold text-gray-600 mb-1">일비 합계</label>
+        <div class="h-[39px] flex items-center px-3 bg-blue-50 border border-blue-200 rounded-lg text-sm font-bold text-blue-900" id="o_dailyTotalLabel">-</div>
+      </div>
+    </div>
+    <p class="text-xs text-gray-400 mt-2">일비: 식대·팁·통신비·현지 교통비 등 포함</p>
+  </div>
+
+  <!-- ⑦ 기타 경비 -->
+  <div class="card">
+    <div class="card-title">⑦ 기타 경비 <span class="text-xs font-normal text-gray-400">(선택)</span></div>
+    <div class="grid grid-cols-2 gap-3">
+      <div>
+        <label class="block text-xs font-semibold text-gray-600 mb-1">기타 경비</label>
+        <div class="flex gap-1">
+          <select id="o_miscCur" onchange="o_calc()" class="form-input" style="width:72px;flex-shrink:0;padding-left:6px;padding-right:4px">
+            <option value="USD">USD</option>
+            <option value="JPY">JPY</option>
+            <option value="KRW">KRW</option>
+          </select>
+          <input type="text" inputmode="numeric" id="o_miscCost" placeholder="0" oninput="o_calc()" class="form-input flex-1 comma-num">
+        </div>
+        <p class="text-xs text-gray-400 mt-1">사전 승인된 특별 경비</p>
+      </div>
+      <div>
+        <label class="block text-xs font-semibold text-gray-600 mb-1">기타 경비 내역</label>
+        <input type="text" id="o_miscDesc" placeholder="" class="form-input">
+      </div>
+    </div>
+  </div>
+
+  <!-- ⑧ 정산 결과 -->
+  <div class="card">
+    <div class="card-title">⑧ 정산 결과</div>
+
+    <div class="result-row">
+      <span class="text-sm font-medium text-gray-700">교통비 (항공료)</span>
+      <span class="font-semibold text-gray-900" id="o_r_transport">0원</span>
+    </div>
+    <div class="result-row">
+      <span class="text-sm font-medium text-gray-700">숙박비</span>
+      <span class="font-semibold text-gray-900" id="o_r_accom">0원</span>
+    </div>
+    <div class="result-sub" id="o_r_accom_detail_row" style="display:none">
+      <span class="text-xs text-gray-500" id="o_r_accom_detail"></span>
+    </div>
+    <div class="result-row">
+      <div class="flex items-center gap-2">
+        <span class="text-sm font-medium text-gray-700">일비</span>
+        <span class="text-xs text-gray-400" id="o_r_daily_info"></span>
+      </div>
+      <span class="font-semibold text-gray-900" id="o_r_daily">0원</span>
+    </div>
+    <div class="result-row" id="o_r_misc_row" style="display:none">
+      <span class="text-sm font-medium text-gray-700" id="o_r_misc_label">기타 경비</span>
+      <span class="font-semibold text-gray-900" id="o_r_misc">0원</span>
+    </div>
+
+    <div class="total-box">
+      <div>
+        <div class="text-blue-200 text-sm font-medium mb-1">총 정산 금액 (KRW)</div>
+        <div class="text-xs text-blue-300" id="o_r_breakdown"></div>
+      </div>
+      <div class="text-3xl font-bold" id="o_r_total">0원</div>
+    </div>
+    <div id="o_longStayResult" class="alert alert-yellow mt-3 text-xs hidden">
+      ⚠️ 장기출장 (30일 이상): 일비·숙박비의 30% 지급 적용
+    </div>
+  </div>
+
+  <!-- 비고 -->
+  <div class="card">
+    <div class="card-title">비고 / 특이사항</div>
+    <textarea id="o_notes" rows="3" placeholder="특이사항, 사전 승인 내역, 환율 출처 등" class="form-input" style="resize:vertical;height:auto;"></textarea>
+  </div>
+
+  </div><!-- /overseasForm -->
+
+  <div class="h-10"></div>
+</div>
+
+<script>
+// ─── 상수 ────────────────────────────────────────────────────────────────────
+
+const FUEL_TYPES = {
+  gasoline: { label:'휘발유',            efficiency:11.97, priceUnit:'원/L',   opinetCode:'B027' },
+  diesel:   { label:'경유',              efficiency:12.52, priceUnit:'원/L',   opinetCode:'D047' },
+  lpg:      { label:'LPG',              efficiency:8.83,  priceUnit:'원/L',   opinetCode:'K015' },
+  hybrid:   { label:'하이브리드',        efficiency:15.37, priceUnit:'원/L',   opinetCode:'B027' },
+  plugin:   { label:'플러그인 하이브리드', efficiency:10.61, priceUnit:'원/L',   opinetCode:'B027' },
+  electric: { label:'전기',              efficiency:5.22,  priceUnit:'원/kWh', opinetCode:null   },
+  hydrogen: { label:'수소',              efficiency:94.9,  priceUnit:'원/kg',  opinetCode:null   },
+};
+
+const DAILY_ALLOWANCE = { chairman:200000, ceo:100000, executive:80000, staff:50000 };
+const ACCOM_LIMIT     = { chairman:Infinity, ceo:Infinity, executive:Infinity, staff:100000 };
+const GRADE_LABEL     = { chairman:'회장', ceo:'대표', executive:'임원', staff:'직원' };
+
+// ─── 상태 ────────────────────────────────────────────────────────────────────
+
+let transportMode = 'private';   // 자기차량 기본
+const debounceMap = {};
+
+// 경로·거리 계산 서비스 (route-distance-app, 별도 FastAPI 서비스) 주소.
+// 같은 오리진에서 서비스 중이면 빈 문자열로 두어도 되고, 다른 호스트에서 서비스 중이면
+// 예: 'http://localhost:8000' 처럼 채워주세요.
+const ROUTE_SERVICE_URL = ''; // 같은 Worker에서 /api/* 로 서빙되므로 빈 문자열(동일 오리진)
+const MAX_ROUTE_WAYPOINTS = 5;
+
+// ─── 경로 지도 상태 ──────────────────────────────────────────────────────────
+
+let routeMap = null;
+let routeTripMode = 'round'; // 'round'(왕복) | 'oneway'(편도)
+let originCoord = null;      // { lat, lon }
+let destinationCoord = null; // { lat, lon }
+const waypointData = new Map();    // rowEl -> { lat, lon } | null
+const waypointMarkers = new Map(); // rowEl -> { marker, label }
+let originMarker = null, originLabel = null;
+let destinationMarker = null, destinationLabel = null;
+let routeLine = null;
+
+// ─── 초기화 ──────────────────────────────────────────────────────────────────
+
+window.addEventListener('DOMContentLoaded', () => {
+  const today = new Date().toISOString().slice(0,10);
+  document.getElementById('departDate').value = today;
+  document.getElementById('returnDate').value = today;
+  updateDays();
+  onFuelTypeChange();
+  onGradeChange();
+  calc();
+
+  // 해외출장 날짜 초기화
+  document.getElementById('o_departDate').value = today;
+  document.getElementById('o_returnDate').value = today;
+  o_updateDays();
+  o_updateRegion();
+  o_calc();
+
+  document.addEventListener('click', e => {
+    if (!e.target.closest('.addr-relative')) hideAllDropdowns();
+  });
+
+  // 경로 지도 초기화 (Kakao Maps — route-distance-app 서비스 연동)
+  initRouteMap();
+});
+
+// ─── UI 유틸 ─────────────────────────────────────────────────────────────────
+
+function toggleSection(bodyId, arrowId) {
+  const body  = document.getElementById(bodyId);
+  const arrow = document.getElementById(arrowId);
+  const hidden = body.classList.toggle('hidden');
+  arrow.textContent = hidden ? '▼ 펼치기' : '▲ 접기';
+}
+
+function setTransport(mode) {
+  transportMode = mode;
+  document.getElementById('sectionPublic').classList.toggle('hidden',  mode !== 'public');
+  document.getElementById('sectionPrivate').classList.toggle('hidden', mode !== 'private');
+  document.getElementById('tabPublic').className  = `transport-tab ${mode==='public'  ? 'active':'inactive'}`;
+  document.getElementById('tabPrivate').className = `transport-tab ${mode==='private' ? 'active':'inactive'}`;
+  if (mode === 'private' && routeMap) {
+    // 지도가 숨겨져 있다가 다시 보일 때 Kakao Maps는 relayout이 필요하다.
+    setTimeout(() => { routeMap.relayout(); fitRouteMapToMarkers(); }, 0);
+  }
+  calc();
+}
+
+function onFuelTypeChange() {
+  const key = document.getElementById('fuelType').value;
+  const ft  = FUEL_TYPES[key];
+  document.getElementById('fuelEfficiency').value      = ft.efficiency;
+  document.getElementById('fuelPriceUnit').textContent  = `(${ft.priceUnit})`;
+  document.getElementById('opinetDateLabel').innerHTML  = '';
+
+  // 유종별 버튼 교체
+  const btnWrap = document.getElementById('fuelPriceBtn');
+  if (key === 'electric') {
+    btnWrap.innerHTML = `<a href="https://ev.or.kr/nportal/evcarInfo/initEvcarChargePrice.do"
+      target="_blank" rel="noopener"
+      class="btn flex-shrink-0"
+      style="background:#16a34a;color:white;text-decoration:none;white-space:nowrap;">
+      ⚡ 충전요금 조회
+    </a>`;
+  } else if (key === 'hydrogen') {
+    btnWrap.innerHTML = `<a href="https://ev.or.kr/nportal/evcarInfo/initH2ChargePrice.do"
+      target="_blank" rel="noopener"
+      class="btn flex-shrink-0"
+      style="background:#0ea5e9;color:white;text-decoration:none;white-space:nowrap;">
+      💧 충전요금 조회
+    </a>`;
+  } else {
+    btnWrap.innerHTML = `<button onclick="fetchOpinetPrice()" class="btn-orange btn flex-shrink-0">오피넷</button>`;
+  }
+  calc();
+}
+
+function onGradeChange() {
+  const g   = document.getElementById('empGrade').value;
+  const lim = ACCOM_LIMIT[g];
+  document.getElementById('accommodationLimitLabel').textContent =
+    lim === Infinity ? '상한 없음 (실비)' : `${GRADE_LABEL[g]}: ${fmt(lim)}원/박`;
+  o_updateClassLabel(g);
+  o_updateLimitLabel();
+  calc();
+  o_calc();
+}
+
+// ─── 출장 기간 ───────────────────────────────────────────────────────────────
+
+function updateDays() {
+  const d1 = document.getElementById('departDate').value;
+  const d2 = document.getElementById('returnDate').value;
+  if (!d1 || !d2) return;
+  const diff = Math.round((new Date(d2) - new Date(d1)) / 86400000);
+  if (diff < 0) {
+    document.getElementById('departDate').value = d2;
+    document.getElementById('returnDate').value = d1;
+    updateDays(); return;
+  }
+  const totalDays = diff + 1, nights = Math.max(0, diff);
+  document.getElementById('tripDaysLabel').textContent   = `${totalDays}일`;
+  document.getElementById('stayNightsLabel').textContent = `${nights}박`;
+  document.getElementById('stayDays').value = nights;
+  document.getElementById('longStayNote').classList.toggle('hidden',  totalDays <= 15);
+  document.getElementById('longStayResult').classList.toggle('hidden', totalDays <= 15);
+  document.getElementById('sameDayNote').classList.toggle('hidden',   nights > 0);
+  calc();
+}
+
+// ─── 주소 검색 (route-distance-app 서비스 연동) ─────────────────────────────
+
+function addrInput(inputId) {
+  hideTag(inputId);
+  const q = document.getElementById(inputId).value.trim();
+  if (q.length < 2) { hideDropdown(inputId); return; }
+  clearTimeout(debounceMap[inputId]);
+  debounceMap[inputId] = setTimeout(() => routeServiceSearch(inputId, q), 350);
+}
+
+async function routeServiceSearch(inputId, query) {
+  showDropdownStatus(inputId, '🔍 검색 중…');
+  try {
+    const res = await fetch(`${ROUTE_SERVICE_URL}/api/geocode?q=${encodeURIComponent(query)}`);
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.detail || '검색에 실패했습니다.');
+    const items = (data.results || []).map(r => {
+      const m = /^(.*)\s\((.*)\)$/.exec(r.display_name || '');
+      return {
+        name: m ? m[1] : (r.display_name || ''),
+        sub:  m ? m[2] : '',
+        lat: r.lat,
+        lon: r.lon,
+      };
+    });
+    if (items.length) {
+      renderDropdown(inputId, items);
+    } else {
+      showDropdownStatus(inputId, '검색 결과가 없습니다.');
+    }
+  } catch (err) {
+    console.error(err);
+    showDropdownStatus(inputId, `검색 실패 — 경로 계산 서비스(${ROUTE_SERVICE_URL})가 실행 중인지 확인해주세요.`);
+  }
+}
+
+function renderDropdown(inputId, items) {
+  const dd = document.getElementById(`${inputId}_dd`);
+  if (!dd) return;
+  dd.dataset.items = JSON.stringify(items);
+  dd.innerHTML = items.map((item, i) => `
+    <li class="addr-item"
+      onmousedown="selectAddr('${inputId}', ${i})">
+      <span class="addr-name">${esc(item.name)}</span>
+      <span class="addr-sub">${esc(item.sub)}</span>
+    </li>`).join('');
+  dd.classList.remove('hidden');
+}
+
+function selectAddr(inputId, index) {
+  const dd = document.getElementById(`${inputId}_dd`);
+  const items = dd ? JSON.parse(dd.dataset.items || '[]') : [];
+  const item = items[index];
+  if (!item) return;
+  document.getElementById(inputId).value = item.name;
+  hideDropdown(inputId);
+  showTag(inputId, item.name);
+  setCoordForInput(inputId, item.lat, item.lon);
+}
+
+function showDropdownStatus(inputId, msg) {
+  const dd = document.getElementById(`${inputId}_dd`);
+  if (!dd) return;
+  dd.innerHTML = `<li class="addr-status">${esc(msg)}</li>`;
+  dd.classList.remove('hidden');
+}
+function hideDropdown(inputId)  { document.getElementById(`${inputId}_dd`)?.classList.add('hidden'); }
+function hideAllDropdowns()     { document.querySelectorAll('.addr-dropdown').forEach(d => d.classList.add('hidden')); }
+function showTag(inputId, name) {
+  const tag = document.getElementById(`${inputId}_tag`);
+  const txt = document.getElementById(`${inputId}_tag_text`);
+  if (tag && txt) { txt.textContent = name; tag.classList.remove('hidden'); }
+}
+function hideTag(inputId) { document.getElementById(`${inputId}_tag`)?.classList.add('hidden'); }
+
+// ─── 경로 지도 (Kakao Maps) ──────────────────────────────────────────────────
+
+function initRouteMap() {
+  const container = document.getElementById('routeMap');
+  if (!container || typeof kakao === 'undefined' || !kakao.maps) return;
+  routeMap = new kakao.maps.Map(container, {
+    center: new kakao.maps.LatLng(36.5, 127.5),
+    level: 13,
+  });
+}
+
+function makeLabelOverlay(position, text, bgColor) {
+  const el = document.createElement('div');
+  el.textContent = text;
+  el.style.cssText = `background:${bgColor};color:#fff;font-size:11px;font-weight:700;padding:2px 7px;border-radius:9999px;white-space:nowrap;box-shadow:0 1px 3px rgba(0,0,0,0.3);`;
+  return new kakao.maps.CustomOverlay({ position, content: el, yAnchor: 2.4 });
+}
+
+function clearMarker(marker, label) {
+  if (marker) marker.setMap(null);
+  if (label) label.setMap(null);
+}
+
+function setOriginMarker(lat, lon) {
+  clearMarker(originMarker, originLabel);
+  const position = new kakao.maps.LatLng(lat, lon);
+  originMarker = new kakao.maps.Marker({ position, map: routeMap });
+  originLabel = makeLabelOverlay(position, '출발', '#16a34a');
+  originLabel.setMap(routeMap);
+}
+
+function setDestinationMarker(lat, lon) {
+  clearMarker(destinationMarker, destinationLabel);
+  const position = new kakao.maps.LatLng(lat, lon);
+  destinationMarker = new kakao.maps.Marker({ position, map: routeMap });
+  destinationLabel = makeLabelOverlay(position, '도착', '#dc2626');
+  destinationLabel.setMap(routeMap);
+}
+
+function setWaypointMarker(row, lat, lon) {
+  const prev = waypointMarkers.get(row);
+  if (prev) clearMarker(prev.marker, prev.label);
+  const position = new kakao.maps.LatLng(lat, lon);
+  const marker = new kakao.maps.Marker({ position, map: routeMap });
+  const rows = Array.from(document.querySelectorAll('#waypointContainer [data-waypoint-row]'));
+  const idx = rows.indexOf(row);
+  const label = makeLabelOverlay(position, String(idx + 1), '#2563eb');
+  label.setMap(routeMap);
+  waypointMarkers.set(row, { marker, label });
+}
+
+function setCoordForInput(inputId, lat, lon) {
+  if (inputId === 'origin') {
+    originCoord = { lat, lon };
+    setOriginMarker(lat, lon);
+  } else if (inputId === 'destination') {
+    destinationCoord = { lat, lon };
+    setDestinationMarker(lat, lon);
+  } else {
+    const inputEl = document.getElementById(inputId);
+    const row = inputEl ? inputEl.closest('[data-waypoint-row]') : null;
+    if (row) {
+      waypointData.set(row, { lat, lon });
+      setWaypointMarker(row, lat, lon);
+    }
+  }
+  fitRouteMapToMarkers();
+}
+
+function fitRouteMapToMarkers() {
+  if (!routeMap) return;
+  const markers = [originMarker, ...Array.from(waypointMarkers.values()).map(m => m.marker), destinationMarker].filter(Boolean);
+  if (!markers.length) return;
+  if (markers.length === 1) {
+    routeMap.setCenter(markers[0].getPosition());
+    routeMap.setLevel(5);
+    return;
+  }
+  const bounds = new kakao.maps.LatLngBounds();
+  markers.forEach(m => bounds.extend(m.getPosition()));
+  routeMap.setBounds(bounds);
+}
+
+// ─── 거리·경로 계산 (route-distance-app 서비스 연동, 왕복) ──────────────────
+
+async function calculateRouteDistance() {
+  const errBox = document.getElementById('routeCalcError');
+  const resBox = document.getElementById('routeCalcResult');
+  errBox.classList.add('hidden'); errBox.textContent = '';
+  resBox.classList.add('hidden'); resBox.textContent = '';
+
+  if (!originCoord || !destinationCoord) {
+    errBox.textContent = '출발지와 도착지를 목록에서 선택해주세요.';
+    errBox.classList.remove('hidden');
+    return;
+  }
+
+  const waypoints = Array.from(waypointData.values()).filter(Boolean);
+
+  const btn = document.getElementById('btnCalcRoute');
+  const originalText = btn.textContent;
+  btn.disabled = true;
+  btn.textContent = '계산 중…';
+
+  try {
+    const res = await fetch(`${ROUTE_SERVICE_URL}/api/route`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ origin: originCoord, destination: destinationCoord, waypoints }),
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.detail || '경로 계산에 실패했습니다.');
+
+    if (routeLine) routeLine.setMap(null);
+    const path = data.geometry.coordinates.map(([lon, lat]) => new kakao.maps.LatLng(lat, lon));
+    routeLine = new kakao.maps.Polyline({
+      path, strokeWeight: 5, strokeColor: '#2563eb', strokeOpacity: 0.85, strokeStyle: 'solid',
+    });
+    routeLine.setMap(routeMap);
+    const bounds = new kakao.maps.LatLngBounds();
+    path.forEach(p => bounds.extend(p));
+    routeMap.setBounds(bounds);
+
+    const useRoundTrip = routeTripMode === 'round';
+    document.getElementById('distance').value = useRoundTrip ? data.round_trip_distance_km : data.distance_km;
+    calc();
+
+    resBox.textContent = useRoundTrip
+      ? `왕복 ${data.round_trip_distance_km.toFixed(2)}km (편도 ${data.distance_km.toFixed(2)}km) · `
+        + `예상 왕복 소요시간 ${formatRouteDuration(data.round_trip_duration_min)} `
+        + `— 운행거리(km)에 자동 입력되었습니다. 필요 시 직접 수정할 수 있습니다.`
+      : `편도 ${data.distance_km.toFixed(2)}km · `
+        + `예상 소요시간 ${formatRouteDuration(data.duration_min)} `
+        + `— 운행거리(km)에 편도 거리로 자동 입력되었습니다. 필요 시 직접 수정할 수 있습니다.`;
+    resBox.classList.remove('hidden');
+  } catch (err) {
+    console.error(err);
+    errBox.textContent = err.message || `경로 계산 서비스(${ROUTE_SERVICE_URL})에 연결할 수 없습니다. 서비스가 실행 중인지 확인해주세요.`;
+    errBox.classList.remove('hidden');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = originalText;
+  }
+}
+
+function formatRouteDuration(durationMin) {
+  const hours = Math.floor(durationMin / 60);
+  const mins = Math.round(durationMin % 60);
+  return hours > 0 ? `${hours}시간 ${mins}분` : `${mins}분`;
+}
+
+function setRouteTripMode(mode) {
+  routeTripMode = mode;
+  document.getElementById('tripModeRound').classList.toggle('active', mode === 'round');
+  document.getElementById('tripModeOneway').classList.toggle('active', mode === 'oneway');
+  const btn = document.getElementById('btnCalcRoute');
+  if (btn) btn.textContent = mode === 'round' ? '🚗 경로·거리 계산 (왕복)' : '🚗 경로·거리 계산 (편도)';
+}
+
+// ─── 경유지 (최대 5개, 안정적 id 기반) ───────────────────────────────────────
+
+let waypointUidCounter = 0;
+
+function addWaypoint() {
+  if (waypointData.size >= MAX_ROUTE_WAYPOINTS) {
+    alert(`경유지는 최대 ${MAX_ROUTE_WAYPOINTS}개까지 추가할 수 있습니다.`);
+    return;
+  }
+  const wpId = `wp_${++waypointUidCounter}`;
+
+  const row = document.createElement('div');
+  row.className = 'route-row';
+  row.setAttribute('data-waypoint-row', '');
+  row.innerHTML = `
+    <div class="route-connector">
+      <div class="route-dot dot-blue" data-waypoint-dot style="font-size:9px;">경유지</div>
+      <div class="route-line"></div>
+    </div>
+    <div class="addr-wrap">
+      <div class="addr-relative">
+        <input type="text" id="${wpId}" placeholder="경유지 검색" class="form-input"
+          oninput="addrInput('${wpId}')" autocomplete="off">
+        <ul id="${wpId}_dd" class="addr-dropdown hidden"></ul>
+      </div>
+      <div id="${wpId}_tag" class="addr-tag hidden">📍 <span id="${wpId}_tag_text"></span></div>
+    </div>
+    <button type="button" onclick="removeWaypointRow(this)"
+      class="no-print ml-1 mt-1 w-7 h-7 rounded-full bg-red-50 text-red-500 hover:bg-red-100 flex-shrink-0 flex items-center justify-center text-sm font-bold">✕</button>`;
+
+  document.getElementById('waypointContainer').appendChild(row);
+  waypointData.set(row, null);
+  relabelWaypointDots();
+  updateWaypointCountLabel();
+}
+
+function removeWaypointRow(btnEl) {
+  const row = btnEl.closest('[data-waypoint-row]');
+  if (!row) return;
+  const markerInfo = waypointMarkers.get(row);
+  if (markerInfo) clearMarker(markerInfo.marker, markerInfo.label);
+  waypointMarkers.delete(row);
+  waypointData.delete(row);
+  row.remove();
+  relabelWaypointDots();
+  updateWaypointCountLabel();
+  fitRouteMapToMarkers();
+}
+
+function relabelWaypointDots() {
+  const rows = document.querySelectorAll('#waypointContainer [data-waypoint-row]');
+  rows.forEach((row, i) => {
+    const dot = row.querySelector('[data-waypoint-dot]');
+    if (dot) dot.textContent = `경유${i + 1}`;
+  });
+}
+
+function updateWaypointCountLabel() {
+  const label = document.getElementById('waypointCountLabel');
+  if (label) label.textContent = String(waypointData.size);
+  const btn = document.getElementById('btnAddWaypoint');
+  if (btn) btn.disabled = waypointData.size >= MAX_ROUTE_WAYPOINTS;
+}
+
+// ─── 오피넷 유가 조회 (출발일 기준, 최근 7일만 지원) ────────────────────────
+
+async function fetchOpinetPrice() {
+  const ft = FUEL_TYPES[document.getElementById('fuelType').value];
+  if (!ft.opinetCode) {
+    alert(`${ft.label} 차량은 오피넷 조회 불가. 직접 입력해주세요.`); return;
+  }
+
+  const departVal = document.getElementById('departDate').value;
+  const today     = new Date().toISOString().slice(0, 10);
+  const targetDt  = (departVal || today).replace(/-/g, ''); // YYYYMMDD
+
+  // 오피넷 API는 최근 7일만 제공 → 7일 초과 여부 확인
+  const todayDt   = today.replace(/-/g, '');
+  const diffDays  = Math.floor((parseInt(todayDt) - parseInt(targetDt)) / 1);
+  // 날짜 차이를 정확히 계산 (밀리초 기준)
+  const msPerDay  = 86400000;
+  const targetMs  = new Date(departVal || today).getTime();
+  const todayMs   = new Date(today).getTime();
+  const daysDiff  = Math.floor((todayMs - targetMs) / msPerDay);
+
+  const lbl = document.getElementById('opinetDateLabel');
+
+  // 출발일이 7일 초과 → 안내 문구 표시
+  if (daysDiff > 7) {
+    lbl.innerHTML = `최근 7일 이전 날짜는 오피넷 API로 조회할 수 없습니다. `
+      + `<a href="https://www.opinet.co.kr/" target="_blank" rel="noopener" `
+      + `style="color:#1e40af;font-weight:600;text-decoration:underline;">오피넷에서 직접 조회</a>하여 입력해주세요.`;
+    return;
+  }
+
+  lbl.textContent = '조회 중…';
+
+  async function opinetFetch(prodcd) {
+    // 오피넷은 브라우저에서 직접 호출하면 CORS로 막혀있어, 같은 서버(route-distance-app 또는
+    // Cloudflare Worker)의 /api/fuel-price 를 통해 서버 측에서 대신 조회한다.
+    // (예전에는 corsproxy.io 같은 제3자 프록시를 썼는데, 그쪽 정책이 바뀌어 프로덕션 도메인은
+    // 차단되는 문제가 있었다 — 자체 백엔드를 거치면 이 문제가 없다.)
+    const res  = await fetch(`${ROUTE_SERVICE_URL}/api/fuel-price?prodcd=${encodeURIComponent(prodcd)}`, {
+      signal: AbortSignal.timeout(10000),
+    });
+    const json = await res.json();
+    if (!res.ok) throw new Error(json?.detail || '유가 조회 서비스 오류');
+    return json;
+  }
+
+  try {
+    // avgRecentPrice.do: 전일 기준 최근 7일 일별 전국 평균가 (prodcd 지정)
+    const json = await opinetFetch(ft.opinetCode);
+    const list = json?.RESULT?.OIL || [];
+
+    let price = null, tradeDt = '', prodNm = ft.label;
+
+    if (list.length) {
+      // DATE 필드 기준, 하이픈 제거 후 출발일 이하 가장 가까운 날짜 선택
+      const norm = s => (s || '').replace(/-/g, '');
+      const sorted = list
+        .filter(o => (o.DATE || o.TRADE_DT) && norm(o.DATE || o.TRADE_DT) <= targetDt)
+        .sort((a, b) => norm(b.DATE || b.TRADE_DT).localeCompare(norm(a.DATE || a.TRADE_DT)));
+      const item = sorted[0];
+      if (item?.PRICE) {
+        price   = Math.round(parseFloat(item.PRICE));
+        tradeDt = norm(item.DATE || item.TRADE_DT);
+        prodNm  = item.PRODNM || item.PRODCD || ft.label;
+      }
+    }
+
+    // 목록에서 못 찾으면 (출발일이 API 범위 내이나 데이터 없는 경우) → 가장 최근 항목 사용
+    if (!price && list.length) {
+      const norm = s => (s || '').replace(/-/g, '');
+      const sorted = [...list].sort((a, b) =>
+        norm(b.DATE || b.TRADE_DT).localeCompare(norm(a.DATE || a.TRADE_DT)));
+      const item = sorted[0];
+      if (item?.PRICE) {
+        price   = Math.round(parseFloat(item.PRICE));
+        tradeDt = norm(item.DATE || item.TRADE_DT);
+        prodNm  = item.PRODNM || item.PRODCD || ft.label;
+      }
+    }
+
+    if (!price) throw new Error('유가 데이터를 가져올 수 없습니다.');
+
+    document.getElementById('fuelPrice').value = price;
+
+    const fmtDate    = tradeDt.replace(/(\d{4})(\d{2})(\d{2})/, '$1-$2-$3');
+    const isMismatch = departVal && fmtDate !== departVal;
+    lbl.innerHTML = (isMismatch
+      ? `오피넷 ${fmtDate} 기준 | ${prodNm} ${fmt(price)}원/L (출발일 ${departVal} 주말·공휴일 → 직전 영업일 적용)`
+      : `오피넷 ${fmtDate} 기준 | ${prodNm} ${fmt(price)}원/L`)
+      + ` &nbsp;<a href="https://www.opinet.co.kr/" target="_blank" rel="noopener" `
+      + `style="color:#1e40af;text-decoration:underline;">오피넷 바로가기</a>`;
+    calc();
+  } catch(err) {
+    lbl.innerHTML = `조회 실패: ${err.message} — `
+      + `<a href="https://www.opinet.co.kr/" target="_blank" rel="noopener" `
+      + `style="color:#1e40af;text-decoration:underline;">오피넷에서 직접 조회</a>하여 입력해주세요.`;
+  }
+}
+
+// ─── 메인 계산 ────────────────────────────────────────────────────────────────
+
+function calc() {
+  const grade = document.getElementById('empGrade').value;
+  let transportTotal = 0, fuelCost = 0, tollCost = 0, parkingCost = 0;
+
+  if (transportMode === 'public') {
+    transportTotal = num('publicCost');
+    ['r_fuel_row','r_toll_row','r_parking_row'].forEach(id => document.getElementById(id).style.display='none');
+  } else {
+    const dist  = num('distance'), price = num('fuelPrice'), eff = num('fuelEfficiency') || 1;
+    if (dist > 0 && price > 0) {
+      const base = dist * price / eff;
+      fuelCost = Math.round(base * 1.5);
+      document.getElementById('fuelPreviewText').innerHTML =
+        `${dist}km × ${fmt(price)}원 ÷ ${eff} = <b>${fmt(Math.round(base))}원</b> × 1.5 = <b>${fmt(fuelCost)}원</b>`;
+    } else {
+      document.getElementById('fuelPreviewText').textContent = '거리·유가·연비를 입력하면 자동 계산됩니다';
+    }
+    tollCost       = num('tollCost');
+    parkingCost    = num('parkingCost');
+    transportTotal = fuelCost + tollCost + parkingCost;
+    setRow('r_fuel_row',    'r_fuel',    fuelCost);
+    setRow('r_toll_row',    'r_toll',    tollCost);
+    setRow('r_parking_row', 'r_parking', parkingCost);
+  }
+
+  const stayDays      = num('stayDays');
+  const accomTotal_   = num('accommodationCost'); // 합계 입력
+  const limit         = ACCOM_LIMIT[grade];
+  const accomPerNight = stayDays > 0 ? accomTotal_ / stayDays : 0;
+  // 1박당 표시
+  const pnLbl = document.getElementById('perNightLabel');
+  if (pnLbl) pnLbl.textContent = stayDays > 0 ? `${fmt(Math.round(accomPerNight))}원` : '-';
+  // 상한 적용
+  const overLimit     = accomPerNight > limit && limit < Infinity;
+  const cappedNight   = overLimit ? limit : accomPerNight;
+  const accomTotal    = Math.round(cappedNight * stayDays);
+  document.getElementById('accommodationWarn').classList.toggle('hidden', !overLimit);
+  const accomDetail   = stayDays > 0 && accomTotal_ > 0
+    ? `합계 ${fmt(Math.round(accomTotal_))}원 (${stayDays}박${overLimit?' · 상한 적용':''})` : '';
+  document.getElementById('r_accom_detail').textContent = accomDetail;
+  document.getElementById('r_accom_detail_row').style.display = accomDetail ? '' : 'none';
+
+  const tripDays  = parseInt(document.getElementById('tripDaysLabel').textContent) || 0;
+  const dailyRate = DAILY_ALLOWANCE[grade];
+  let   dailyTotal = 0;
+  if (tripDays > 0) {
+    dailyTotal = tripDays <= 15
+      ? dailyRate * tripDays
+      : dailyRate * 15 + Math.round(dailyRate * 0.8) * (tripDays - 15);
+  }
+  document.getElementById('r_daily_info').textContent =
+    tripDays > 0 ? `(${fmt(dailyRate)}원/일 × ${tripDays}일)` : '';
+
+  const total = transportTotal + accomTotal + dailyTotal;
+  document.getElementById('r_transport').textContent     = `${fmt(transportTotal)}원`;
+  document.getElementById('r_accommodation').textContent = `${fmt(accomTotal)}원`;
+  document.getElementById('r_daily').textContent         = `${fmt(dailyTotal)}원`;
+  document.getElementById('r_total').textContent         = `${fmt(total)}원`;
+  document.getElementById('r_breakdown').textContent     =
+    `교통비 ${fmt(transportTotal)} + 숙박비 ${fmt(accomTotal)} + 일비 ${fmt(dailyTotal)}`;
+}
+
+// ─── 유틸 ────────────────────────────────────────────────────────────────────
+
+function parseComma(v) { return parseFloat(String(v).replace(/,/g,'')) || 0; }
+function num(id)  { return parseComma(document.getElementById(id)?.value); }
+function fmt(n)   { return Math.round(n).toLocaleString('ko-KR'); }
+
+// 천단위 쉼표 실시간 포매터
+document.addEventListener('input', function(e) {
+  if (!e.target.classList.contains('comma-num')) return;
+  const el  = e.target;
+  const pos = el.selectionStart;
+  const raw = el.value.replace(/,/g,'').replace(/[^\d]/g,'');
+  if (!raw) { el.value = ''; return; }
+  const formatted = parseInt(raw, 10).toLocaleString('ko-KR');
+  const diff = formatted.length - el.value.length;
+  el.value = formatted;
+  try { el.setSelectionRange(pos + diff, pos + diff); } catch(_) {}
+});
+function esc(s)   { return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+function setRow(rowId, valId, value) {
+  document.getElementById(rowId).style.display = value > 0 ? '' : 'none';
+  document.getElementById(valId).textContent   = `${fmt(value)}원`;
+}
+
+// ─── 엑셀 다운로드 ────────────────────────────────────────────────────────────
+
+function downloadExcel() {
+  const g    = document.getElementById('empGrade').value;
+  const name = document.getElementById('empName').value || '-';
+  const rows = [
+    ['대교홀딩스 출장비 정산서','','',''],
+    [],
+    ['성명', name, '직급', GRADE_LABEL[g]],
+    ['소속', document.getElementById('empDept').value||'-', '출장목적', document.getElementById('tripPurpose').value||'-'],
+    ['출발일', document.getElementById('departDate').value, '귀임일', document.getElementById('returnDate').value],
+    ['출장일수', document.getElementById('tripDaysLabel').textContent, '숙박일수', document.getElementById('stayNightsLabel').textContent],
+    ['이동수단', transportMode==='public' ? '대중교통' : '자기차량', '', ''],
+    [],
+    ['구분','세부내역','내용','금액'],
+    ['교통비', transportMode==='public'?'대중교통 실비':'자기차량', '', document.getElementById('r_transport').textContent],
+  ];
+  if (transportMode === 'private') {
+    const ft = FUEL_TYPES[document.getElementById('fuelType').value];
+    rows.push(['','유류비',
+      `${document.getElementById('distance').value||0}km × ${document.getElementById('fuelPrice').value||0}원 ÷ ${document.getElementById('fuelEfficiency').value} × 1.5`,
+      document.getElementById('r_fuel').textContent || '0원']);
+    rows.push(['','통행료', '', document.getElementById('r_toll').textContent || '0원']);
+    rows.push(['','주차비', '', document.getElementById('r_parking').textContent || '0원']);
+  }
+  rows.push(['숙박비', `${document.getElementById('stayDays').value||0}박 실비`, '', document.getElementById('r_accommodation').textContent]);
+  rows.push(['일비', `${GRADE_LABEL[g]} ${DAILY_ALLOWANCE[g].toLocaleString()}원/일 × ${document.getElementById('tripDaysLabel').textContent}`, '', document.getElementById('r_daily').textContent]);
+  rows.push([]);
+  rows.push(['합계', '', '', document.getElementById('r_total').textContent]);
+  rows.push([]);
+  rows.push(['비고', document.getElementById('notes').value||'', '', '']);
+
+  const wb = XLSX.utils.book_new();
+  const ws = XLSX.utils.aoa_to_sheet(rows);
+  ws['!cols'] = [{wch:14},{wch:32},{wch:28},{wch:16}];
+  XLSX.utils.book_append_sheet(wb, ws, '출장비정산');
+  XLSX.writeFile(wb, `출장비정산_${name}_${document.getElementById('departDate').value||'날짜없음'}.xlsx`);
+}
+
+// ─── 초기화 ──────────────────────────────────────────────────────────────────
+
+function resetForm() {
+  if (!confirm('모든 입력 내용을 초기화하시겠습니까?')) return;
+  document.querySelectorAll('input,textarea,select').forEach(el => {
+    if (el.type==='radio' || el.type==='checkbox') return;
+    el.value = '';
+  });
+  document.getElementById('empGrade').value = 'staff';
+  const today = new Date().toISOString().slice(0,10);
+  document.getElementById('departDate').value = today;
+  document.getElementById('returnDate').value = today;
+  // 경유지 초기화
+  document.getElementById('waypointContainer').innerHTML = '';
+  waypointData.clear();
+  waypointMarkers.forEach(({ marker, label }) => clearMarker(marker, label));
+  waypointMarkers.clear();
+  updateWaypointCountLabel();
+
+  // 출발지/도착지/경로 상태 초기화
+  ['origin','destination'].forEach(id => { hideTag(id); hideDropdown(id); });
+  originCoord = null;
+  destinationCoord = null;
+  clearMarker(originMarker, originLabel);
+  clearMarker(destinationMarker, destinationLabel);
+  originMarker = originLabel = destinationMarker = destinationLabel = null;
+  if (routeLine) { routeLine.setMap(null); routeLine = null; }
+  document.getElementById('routeCalcError').classList.add('hidden');
+  document.getElementById('routeCalcResult').classList.add('hidden');
+
+  document.getElementById('fuelPreviewText').textContent = '거리·유가·연비를 입력하면 자동 계산됩니다';
+  document.getElementById('opinetDateLabel').textContent = '';
+
+  if (routeMap) {
+    routeMap.setCenter(new kakao.maps.LatLng(36.5, 127.5));
+    routeMap.setLevel(13);
+  }
+
+  setTransport('private');
+  setRouteTripMode('round');
+  onGradeChange();
+  onFuelTypeChange();
+  updateDays();
+  calc();
+}
+// ─── 출장 유형 탭 전환 ───────────────────────────────────────────────────────
+
+let currentTripType = 'domestic';
+
+function switchTripType(type) {
+  currentTripType = type;
+  const isDom = type === 'domestic';
+  document.getElementById('domesticForm').classList.toggle('hidden', !isDom);
+  document.getElementById('overseasForm').classList.toggle('hidden', isDom);
+  document.getElementById('tabTripDom').classList.toggle('active', isDom);
+  document.getElementById('tabTripOvs').classList.toggle('active', !isDom);
+  if (isDom && transportMode === 'private' && routeMap) {
+    setTimeout(() => { routeMap.relayout(); fitRouteMapToMarkers(); }, 0);
+  }
+  if (!isDom) {
+    o_updateDays();
+    o_updateRegion();
+    o_calc();
+  }
+}
+
+// ─── 해외출장: 상수 ──────────────────────────────────────────────────────────
+
+// 일비 단가 (갑지 USD, 일본 JPY)
+const O_DAILY = {
+  gapji_usd: { chairman:1500, ceo:200, executive:150, staff:100 },
+  eulji_usd: { chairman:1500, ceo:200, executive:150, staff:100 }, // 갑지 상한 이내
+  japan_jpy: { chairman:150000, ceo:30000, executive:20000, staff:12000 },
+};
+// 숙박 상한 (null = 실비 무제한)
+const O_ACCOM_LIMIT = {
+  gapji_usd: { chairman:null, ceo:null, executive:200, staff:200 },
+  eulji_usd: { chairman:null, ceo:null, executive:180, staff:180 },
+  japan_jpy: { chairman:null, ceo:null, executive:25000, staff:25000 },
+};
+// 항공 좌석 등급 [장거리, 단거리]
+const O_CLASS = {
+  chairman:  ['First Class', 'First Class'],
+  ceo:       ['First Class', 'Business Class'],
+  executive: ['Business Class', 'Economy Class'],
+  staff:     ['Economy Class', 'Economy Class'],
+};
+const O_CURRENCY_LABEL = { gapji_usd:'USD', eulji_usd:'USD', japan_jpy:'JPY' };
+const O_GRADE_LABEL    = { chairman:'회장', ceo:'대표', executive:'임원', staff:'직원' };
+
+// ─── 해외출장: 기간 계산 ─────────────────────────────────────────────────────
+
+function o_updateDays() {
+  const d1 = document.getElementById('o_departDate').value;
+  const d2 = document.getElementById('o_returnDate').value;
+  if (!d1 || !d2) return;
+  let diff = Math.round((new Date(d2) - new Date(d1)) / 86400000);
+  if (diff < 0) {
+    document.getElementById('o_departDate').value = d2;
+    document.getElementById('o_returnDate').value = d1;
+    o_updateDays(); return;
+  }
+  const totalDays = diff + 1, nights = Math.max(0, diff);
+  document.getElementById('o_tripDaysLabel').textContent   = `${totalDays}일`;
+  document.getElementById('o_stayNightsLabel').textContent = `${nights}박`;
+  document.getElementById('o_stayDays').value = nights;
+  document.getElementById('o_longStayNote').classList.toggle('hidden', totalDays < 30);
+  document.getElementById('o_longStayResult').classList.toggle('hidden', totalDays < 30);
+  o_calc();
+}
+
+// ─── 해외출장: 지역 변경 ─────────────────────────────────────────────────────
+
+function o_updateRegion() {
+  const region = document.getElementById('o_region').value;
+  const cur    = O_CURRENCY_LABEL[region]; // 'USD' or 'JPY'
+  // 기타 경비 통화 → 지역 통화로 자동 설정
+  document.getElementById('o_miscCur').value = cur;
+
+  // 해당 통화 환율 입력란 하이라이트
+  const usdBox = document.getElementById('o_usdRate');
+  const jpyBox = document.getElementById('o_jpyRate');
+  const HL = 'border-blue-500 bg-blue-50 ring-2 ring-blue-300';
+  const NM = 'border-gray-300 bg-white';
+  if (cur === 'JPY') {
+    usdBox.classList.remove(...HL.split(' ')); usdBox.classList.add(...NM.split(' '));
+    jpyBox.classList.remove(...NM.split(' ')); jpyBox.classList.add(...HL.split(' '));
+  } else {
+    jpyBox.classList.remove(...HL.split(' ')); jpyBox.classList.add(...NM.split(' '));
+    usdBox.classList.remove(...NM.split(' ')); usdBox.classList.add(...HL.split(' '));
+  }
+
+  o_updateLimitLabel();
+  o_calc();
+}
+
+// 좌석 등급 레이블 업데이트 (onGradeChange에서도 호출)
+function o_updateClassLabel(grade) {
+  grade = grade || document.getElementById('empGrade').value;
+  const cl  = O_CLASS[grade] || O_CLASS.staff;
+  const lbl = document.getElementById('o_classLabel');
+  if (!lbl) return;
+  const long  = cl[0];
+  const short = cl[1];
+  if (long === short) {
+    lbl.innerHTML = `${long}`;
+  } else {
+    lbl.innerHTML = `<span>장거리 <strong>${long}</strong></span>`
+      + `<span class="mx-1 text-blue-300">/</span>`
+      + `<span>단거리 <strong>${short}</strong></span>`;
+  }
+}
+
+// 통화 → 원화 환산 헬퍼
+function o_toKrw(amount, cur, usdRate, jpyRate) {
+  if (!amount) return 0;
+  if (cur === 'KRW') return Math.round(amount);
+  if (cur === 'JPY') return Math.round(amount * jpyRate);
+  return Math.round(amount * usdRate); // USD default
+}
+
+function o_updateLimitLabel() {
+  const region = document.getElementById('o_region').value;
+  const grade  = document.getElementById('empGrade').value;
+  const cur    = O_CURRENCY_LABEL[region];
+  const lim    = O_ACCOM_LIMIT[region]?.[grade];
+  const limLbl = document.getElementById('o_accommodationLimitLabel');
+  limLbl.textContent = lim === null ? '상한 없음 (실비)' : `${O_GRADE_LABEL[grade]}: ${lim.toLocaleString()} ${cur}/박`;
+  // 직원 2인1실 안내
+  document.getElementById('o_accomNote2p1').classList.toggle('hidden', grade !== 'staff');
+}
+
+// ─── 해외출장: 메인 계산 ─────────────────────────────────────────────────────
+
+function o_calc() {
+  if (currentTripType !== 'overseas') return;
+  const region     = document.getElementById('o_region').value;
+  const grade      = document.getElementById('empGrade').value;
+  const flightType = document.getElementById('o_flightType').value;
+  const cur      = O_CURRENCY_LABEL[region];
+  const usdRate  = parseComma(document.getElementById('o_usdRate').value) || 1400;
+  const jpyRate  = (parseFloat(document.getElementById('o_jpyRate').value) || 950) / 100;
+  // 지역 기본 통화 기준 환율 (일비 계산용)
+  const rate     = (region === 'japan_jpy') ? jpyRate : usdRate;
+
+  const d1 = document.getElementById('o_departDate').value;
+  const d2 = document.getElementById('o_returnDate').value;
+  const totalDays = (d1 && d2)
+    ? Math.round((new Date(d2) - new Date(d1)) / 86400000) + 1 : 0;
+  const nights = Math.max(0, totalDays - 1);
+  const longStay = totalDays >= 30;
+
+  // 좌석 등급 표시
+  o_updateClassLabel(grade);
+
+  // 일비 단가
+  const dailyRate = O_DAILY[region]?.[grade] || 0;
+  document.getElementById('o_dailyRateLabel').textContent = `${dailyRate.toLocaleString()} ${cur}/일`;
+  document.getElementById('o_dailyDaysLabel').textContent = `${totalDays}일`;
+
+  // 일비 합계 (장기출장: 30일이상 30%만)
+  let dailyTotal = dailyRate * totalDays;
+  if (longStay) dailyTotal = Math.round(dailyTotal * 0.3);
+  document.getElementById('o_dailyTotalLabel').textContent =
+    `${dailyTotal.toLocaleString()} ${cur} → ${fmt(Math.round(dailyTotal * rate))}원`;
+
+  // 교통비
+  const transportAmt = parseComma(document.getElementById('o_transportCost').value);
+  const transportCur = document.getElementById('o_transportCur').value;
+  const transportKrw = o_toKrw(transportAmt, transportCur, usdRate, jpyRate);
+
+  // 숙박비 (합계 입력 방식)
+  const accomTotalAmt = parseComma(document.getElementById('o_accommodationCost').value);
+  const accomCur      = document.getElementById('o_accomCur').value;
+  const stayDays      = parseInt(document.getElementById('o_stayDays').value) || nights;
+  const accomTotalKrwRaw = o_toKrw(accomTotalAmt, accomCur, usdRate, jpyRate);
+
+  // 1박당 계산 (표시용)
+  const perNightAmt = stayDays > 0 ? accomTotalAmt / stayDays : 0;
+  const perNightKrw = stayDays > 0 ? Math.round(accomTotalKrwRaw / stayDays) : 0;
+  const perNightLbl = document.getElementById('o_perNightLabel');
+  if (perNightLbl) {
+    if (stayDays > 0) {
+      // 지역 통화 환산 (상한 비교용 통화로 표시)
+      const perNightInRegionCur = rate > 0 ? Math.round(perNightKrw / rate) : 0;
+      if (accomCur === 'KRW') {
+        // 원화 입력 → 원화 + 지역통화 환산
+        perNightLbl.textContent = `${fmt(perNightKrw)}원 / ${perNightInRegionCur.toLocaleString()} ${cur}`;
+      } else if (accomCur === cur) {
+        // 지역통화 입력 → 지역통화 + 원화
+        perNightLbl.textContent = `${perNightAmt.toLocaleString()} ${cur} / ${fmt(perNightKrw)}원`;
+      } else {
+        // 제3통화 입력 → 입력통화 + 원화 + 지역통화
+        perNightLbl.textContent = `${perNightAmt.toLocaleString()} ${accomCur} / ${fmt(perNightKrw)}원 / ${perNightInRegionCur.toLocaleString()} ${cur}`;
+      }
+    } else {
+      perNightLbl.textContent = '-';
+    }
+  }
+
+  // 상한선: 지역 통화 기준 → 원화로 변환해서 1박당 비교
+  const limFx  = O_ACCOM_LIMIT[region]?.[grade];
+  const limKrw = limFx !== null ? o_toKrw(limFx, cur, usdRate, jpyRate) : null;
+  const exceeds = limKrw !== null && perNightKrw > limKrw;
+  const appliedTotalKrw = exceeds ? limKrw * stayDays : accomTotalKrwRaw;
+  let accomKrw = exceeds ? appliedTotalKrw : accomTotalKrwRaw;
+  if (longStay) accomKrw = Math.round(accomKrw * 0.3);
+
+  // 숙박 초과 경고
+  const accomWarn = document.getElementById('o_accommodationWarn');
+  if (exceeds) {
+    accomWarn.textContent = `⚠️ 1박당 숙박비(${fmt(perNightKrw)}원)가 상한선(${fmt(limKrw)}원 / ${limFx.toLocaleString()} ${cur})을 초과합니다. 상한선 금액으로 정산됩니다.`;
+    accomWarn.classList.remove('hidden');
+  } else {
+    accomWarn.classList.add('hidden');
+  }
+  o_updateLimitLabel();
+
+  // 숙박 상세 레이블
+  const accomDetailRow = document.getElementById('o_r_accom_detail_row');
+  const accomDetail    = document.getElementById('o_r_accom_detail');
+  if (stayDays > 0 && accomTotalAmt > 0) {
+    const dispTotal = accomCur === 'KRW'
+      ? `${fmt(accomTotalKrwRaw)}원`
+      : `${accomTotalAmt.toLocaleString()} ${accomCur}→${fmt(accomTotalKrwRaw)}원`;
+    accomDetail.textContent = `합계 ${dispTotal} (${stayDays}박${longStay?', 30%감액':''})`;
+    accomDetailRow.style.display = '';
+  } else {
+    accomDetailRow.style.display = 'none';
+  }
+
+  // 기타 경비
+  const miscAmt  = parseComma(document.getElementById('o_miscCost').value);
+  const miscCur  = document.getElementById('o_miscCur').value;
+  const miscKrw  = o_toKrw(miscAmt, miscCur, usdRate, jpyRate);
+  const miscDesc = document.getElementById('o_miscDesc').value || '기타 경비';
+  const miscRow  = document.getElementById('o_r_misc_row');
+  if (miscAmt > 0) {
+    document.getElementById('o_r_misc_label').textContent = miscDesc;
+    document.getElementById('o_r_misc').textContent = `${fmt(miscKrw)}원`;
+    miscRow.style.display = '';
+  } else {
+    miscRow.style.display = 'none';
+  }
+
+  // 합계
+  const totalKrw = transportKrw + accomKrw + Math.round(dailyTotal * rate) + miscKrw;
+
+  // 결과 표시
+  document.getElementById('o_r_transport').textContent = `${fmt(transportKrw)}원`;
+  document.getElementById('o_r_accom').textContent     = `${fmt(accomKrw)}원`;
+  document.getElementById('o_r_daily').textContent     = `${fmt(Math.round(dailyTotal * rate))}원`;
+  document.getElementById('o_r_daily_info').textContent = totalDays > 0
+    ? `(${dailyRate.toLocaleString()} ${cur} × ${totalDays}일${longStay?', 30%감액':''})` : '';
+
+  const parts = [];
+  if (transportKrw)              parts.push(`교통비 ${fmt(transportKrw)}`);
+  if (accomKrw)                  parts.push(`숙박비 ${fmt(accomKrw)}`);
+  if (Math.round(dailyTotal*rate)) parts.push(`일비 ${fmt(Math.round(dailyTotal*rate))}`);
+  if (miscKrw)                   parts.push(`기타 ${fmt(miscKrw)}`);
+  document.getElementById('o_r_breakdown').textContent = parts.join(' + ') || '';
+  document.getElementById('o_r_total').textContent     = `${fmt(totalKrw)}원`;
+}
+
+// ─── 해외출장 초기화 ─────────────────────────────────────────────────────────
+
+function o_resetForm() {
+  const today = new Date().toISOString().slice(0,10);
+  document.getElementById('o_departDate').value = today;
+  document.getElementById('o_returnDate').value = today;
+  document.getElementById('o_destination').value = '';
+  document.getElementById('o_region').value = 'gapji_usd';
+  document.getElementById('o_flightType').value = 'long';
+  document.getElementById('o_usdRate').value = '';
+  document.getElementById('o_jpyRate').value = '';
+  document.getElementById('o_transportCur').value = 'KRW';
+  document.getElementById('o_transportCost').value = '';
+  document.getElementById('o_accomCur').value = 'KRW';
+  document.getElementById('o_accommodationCost').value = '';
+  document.getElementById('o_miscCur').value = 'USD';
+  document.getElementById('o_miscCost').value = '';
+  document.getElementById('o_miscDesc').value = '';
+  document.getElementById('o_notes').value = '';
+  o_updateDays();
+  o_updateRegion();
+  o_calc();
+}
+
+function openRegs() {
+  document.getElementById('regsModal').classList.remove('hidden');
+  document.body.style.overflow = 'hidden';
+}
+function closeRegs() {
+  document.getElementById('regsModal').classList.add('hidden');
+  document.body.style.overflow = '';
+}
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeRegs(); });
+</script>
+
+<!-- 여비규정 모달 -->
+<div id="regsModal" class="hidden fixed inset-0 z-50 flex items-start justify-center no-print" style="background:rgba(0,0,0,0.5);padding:20px;overflow-y:auto;">
+  <div style="background:white;border-radius:14px;width:100%;max-width:860px;padding:32px 40px;position:relative;margin:auto;">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:20px;border-bottom:2px solid #1e3a8a;padding-bottom:12px;">
+      <div>
+        <div style="font-size:17px;font-weight:700;color:#1e3a8a;">대교홀딩스 여비규정</div>
+        <div style="font-size:11px;color:#6b7280;margin-top:2px;">개정일자: 2026.01.01</div>
+      </div>
+      <button onclick="closeRegs()" style="font-size:22px;color:#9ca3af;background:none;border:none;cursor:pointer;line-height:1;">✕</button>
+    </div>
+
+    <div style="font-size:13px;line-height:1.85;color:#1f2937;">
+
+    <!-- 차례 -->
+    <div style="text-align:center;margin-bottom:24px;">
+      <div style="font-size:14px;font-weight:700;margin-bottom:10px;">[차&nbsp;&nbsp;&nbsp;&nbsp;례]</div>
+      <table style="margin:0 auto;font-size:13px;line-height:2.2;">
+        <tr><td style="padding:0 20px;">1.&nbsp;&nbsp;총&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;칙</td></tr>
+        <tr><td style="padding:0 20px;">2.&nbsp;&nbsp;국내출장여비</td></tr>
+        <tr><td style="padding:0 20px;">3.&nbsp;&nbsp;해외출장여비</td></tr>
+        <tr><td style="padding:0 20px;">4.&nbsp;&nbsp;교육출장여비</td></tr>
+        <tr><td style="padding:0 20px;">5.&nbsp;&nbsp;부&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;칙</td></tr>
+      </table>
+    </div>
+
+      <!-- ===== 제1장 총칙 ===== -->
+      <div style="font-size:14px;font-weight:700;text-align:center;margin:8px 0 14px;letter-spacing:4px;">제 1 장 총    칙</div>
+
+      <p style="margin-bottom:10px;"><strong>1. 목적</strong><br>
+      본 규정은 주식회사 대교홀딩스(이하 "회사"라 한다) 임직원이 회사의 명을 받아 출장시 쓰이는 여비의 지급기준을 정하여 업무를 효율화하기 위함을 목적으로 한다.</p>
+
+      <p style="margin-bottom:10px;"><strong>2. 여비의 정의</strong><br>
+      본 규정에서 '여비'라 함은 출장시 소요되는 교통비, 숙박비, 일비등 비용을 계산한 금액을 말한다. 이 때 일비는 현지 교통비와 식대 등을 포함한다.</p>
+
+      <p style="margin-bottom:10px;"><strong>3. 적용범위</strong><br>
+      &nbsp;&nbsp;본 규정은 임직원의 출장시에 적용한다.</p>
+
+      <p style="margin-bottom:10px;"><strong>4. 여비구분</strong><br>
+      여비는 국내출장여비, 해외출장여비로 구분한다.</p>
+
+      <p style="margin-bottom:10px;"><strong>5. 지급기준</strong><br>
+      여비는 순로에 따라서 계산한다. 단, 업무의 형편상 또는 부득이한 사유로 순로를 따르지 못할 경우에는 소속 부서장이 인정할 수 있는 경로에 따라서 지급할 수 있다.</p>
+
+      <p style="margin-bottom:10px;"><strong>6. 절 차</strong><br>
+      출장자는 회사가 지정한 양식에 의거하여 소속부서 전결권자의 결재를 득한 후 출장 전에 여비를 지급 받는다.</p>
+
+      <p style="margin-bottom:4px;"><strong>7. 여비의 제한</strong></p>
+      <p style="margin:0 0 4px 0;">7.1 &nbsp;&nbsp;회사가 교통편, 숙박 등 별도의 경비를 부담하는 경우에는 해당 출장여비를 지급하지 아니한다.</p>
+      <p style="margin:0 0 4px 0;">7.2 &nbsp;&nbsp;여행중 개인의 사유로 우회경유 하거나 체류하는 경우 이에 해당하는 여비는 지급하지 않는다.</p>
+      <p style="margin:0 0 4px 0;">7.3 &nbsp;&nbsp;타기관 또는 타인으로부터 여비의 전부 또는 일부를 지급 받고 출장하는 경우에는 그에 미달하는 차액만을 지급한다.</p>
+      <p style="margin:0 0 14px 0;">7.4 &nbsp;&nbsp;타지에서의 소속직원 경조사로 인한 출장은 다음과 같으며 출장대상자는 차상급자 1인을 포함한 2인 이내로 한다. (직원의 결혼, 사망, 입원 및 직계존비속의 회갑, 사망 등 기타 회사가 필요하다고 인정한 경조사항)</p>
+
+      <p style="margin-bottom:4px;"><strong>8. 상병 등으로 인한 체류</strong></p>
+      <p style="margin:0 0 4px 0;">8.1 &nbsp;출장 상병이나 천재지변으로 일정변경이 불가피할 경우 의사의 진단서 또는 기타 증빙에 의하여 사유가 인정되면 그에 해당하는 여비를 지급한다.</p>
+      <p style="margin:0 0 14px 0;">8.2 &nbsp;본 규정에서 정한 사항을 적용하기 어려운 경우에는 별도로 정한 절차에 의해 수립한 지침에 따라 시행할 수 있다.</p>
+
+      <p style="margin-bottom:10px;"><strong>9. 신분 변경</strong><br>
+      &nbsp;&nbsp;출장기간내에 신분이 변경된 경우에는 그 발령일로부터 변경된 신분에 따라 여비를 지급 또는 정산한다.</p>
+
+      <p style="margin-bottom:16px;"><strong>10. 휴일 출장</strong><br>
+      휴일 당일 출장 또는 출장 기간 중에 휴일이 포함되어 있는 경우에는 평일 출장 여비 지급기준에 의하여 지급함을 원칙으로 한다.</p>
+
+      <!-- ===== 제2장 국내출장여비 ===== -->
+      <div style="font-size:14px;font-weight:700;text-align:center;margin:8px 0 14px;letter-spacing:2px;">제 2 장 국내출장여비</div>
+
+      <p style="margin-bottom:4px;"><strong>10. 출장의 정의</strong></p>
+      <p style="margin:0 0 4px 0;">10.1 &nbsp;출장이라 함은 근무지역에서 100KM 이상의 지역으로 이동 또는 1박 이상 근무하는 경우에 해당한다.</p>
+      <p style="margin:0 0 14px 0;">10.2 &nbsp;단, 근무지역에서 100KM 미만 지역으로 이동하더라도 1일 업무 시간이 소요되는 업무상 이동의 경우는 당일출장으로 구분한다.</p>
+
+      <p style="margin-bottom:4px;"><strong>11. 정산</strong></p>
+      <p style="margin:0 0 4px 0;">11.1 &nbsp;국내출장여비는 교통비, 숙박비, 일비로 구분하여〔별지1〕에서 정하는 바에 따라 이를 지급한다.</p>
+      <p style="margin:0 0 4px 0;">11.2 &nbsp;교통비는 유류비, 통행료, 주차료, 차표 등이 포함되며, 자기차량 이용 시 유류비는 회사가 규정한 계산 방식에 따라 지급한다.</p>
+      <p style="margin:0 0 4px 0;">11.3 &nbsp;숙박비는 야수(야수), 일비는 일수(일수)기준으로 [별지1]에 따라 지급하며, 실비정산을 원칙으로 하되 직급 구분에 따라 상한선 한도를 따른다.</p>
+      <p style="margin:0 0 4px 0;">11.4 &nbsp;일비는 출장지역 내 교통비, 식대 등 일체를 포함한다.</p>
+      <p style="margin:0 0 14px 0;">11.5 &nbsp;출장 회의식대는 대표이사 사전 승인 후 사용할 수 있다.</p>
+
+      <p style="margin-bottom:10px;"><strong>12. 당일출장</strong><br>
+      회사의 1일 업무 시간에 갈음하여 그 출장이 가능한 출장을 당일 출장이라 하고, 이에 대하여는 교통비, 일비를 지급한다.</p>
+
+      <p style="margin-bottom:4px;"><strong>13. 수행시의 여비</strong></p>
+      <p style="margin:0 0 4px 0;">13.1 &nbsp;직원이 임원을 수행하여 출장하는 경우에 숙박비를 임원과 동일하게 지급하되 수행원 1인에 한정한다.</p>
+      <p style="margin:0 0 14px 0;">13.2 &nbsp;단, 동일출장 목적으로 업무상 직접 보좌하는 경우에 한하여 적용한다.</p>
+
+      <p style="margin-bottom:16px;"><strong>14. 장기출장 또는 파견 때 여비 감액</strong><br>
+      회사에서 제공하는 숙소가 없는 동일지역 내에서 장기간 체류할 때 숙박비 및 일비는 여행출장일로부터 기산하여 15일까지는 여비의 정액을 지급하고, 16일 이후부터는 여비 정액의 2할을 감하여 지급하고, 30일을 초과하는 장기출장의 경우에는 현지 상황에 따라 적의 조치한다. 단, 동일지역 출장 중 일시 타 지역으로 출장한 기간은 포함하지 않는다.</p>
+
+      <!-- ===== 제3장 해외출장여비 ===== -->
+      <div style="font-size:14px;font-weight:700;text-align:center;margin:8px 0 14px;letter-spacing:2px;">제 3 장 해외 출장여비</div>
+
+      <p style="margin-bottom:4px;"><strong>14. 해외출장비</strong></p>
+      <p style="margin:0 0 4px 0;">14.1 &nbsp;해외출장비는 다음 각 호에 해당하는 여비를 [별지2]에 따라 지급한다.</p>
+      <p style="margin:0 0 2px 24px;">(1) 교통비 : 항공료 또는 선박료</p>
+      <p style="margin:0 0 2px 24px;">(2) 숙박비</p>
+      <p style="margin:0 0 4px 24px;">(3) 일 &nbsp;비 : 식대, 통신비, 현지 교통비 등 소액 경비</p>
+      <p style="margin:0 0 14px 0;">14.2 &nbsp;일비는 출국일 및 입국일을 포함하여 산정하며, 출장 일수의 계산 월력은 대한민국의 월력에 의한다.</p>
+
+      <p style="margin-bottom:4px;"><strong>15. 준비금</strong></p>
+      <p style="margin:0 0 4px 0;">15.1 &nbsp;해외출장에 따른 특별한 비용의 소요가 예상될 경우에는 대표이사의 승인을 얻어 준비금을 지급할 수 있다.</p>
+      <p style="margin:0 0 16px 0;">15.2 &nbsp;전 항의 준비금을 지급받은 자는 귀임 후 반드시 경비의 사용내역에 증빙을 첨부하여 정산하여야 한다.</p>
+
+      <p style="margin-bottom:4px;"><strong>16. 해외출장지 구분</strong><br>
+      &nbsp;&nbsp;출장지는 다음과 같다.</p>
+      <p style="margin:0 0 2px 0;">16.1 &nbsp;&nbsp;갑 지 : 북미주, 유럽, 홍콩, 오세아니아지역(단, 일본은 별도지역으로 구분한다.)</p>
+      <p style="margin:0 0 2px 0;">16.2 &nbsp;&nbsp;을 지 : 기 타 지 역</p>
+      <p style="margin:0 0 14px 0;">16.3 &nbsp;&nbsp;을지에 해당하는 해외여비의 산정은 각 출장사안별로 그 특성에 맞게 기안 품의되어 결재받은 내용으로 한다. 단, 갑지의 해외여비 정액표 금액을 초과할 수는 없다.</p>
+
+      <p style="margin-bottom:16px;"><strong>17. 장기출장</strong><br>
+      해외연수훈련 등으로 출장하는 경우 체재기간이 30일 이상의 장기인 경우에는 여비정액의 3할을 지급한다. 단, 60일 이상의 경우에는 현지 사정에 따라 적의 조정한다.</p>
+
+      <!-- ===== 제4장 교육출장여비 ===== -->
+      <div style="font-size:14px;font-weight:700;text-align:center;margin:8px 0 14px;letter-spacing:2px;">제 4 장 교육 출장여비</div>
+
+      <p style="margin-bottom:4px;"><strong>18. 교육출장여비</strong></p>
+      <p style="margin:0 0 4px 0;">18.1 &nbsp;'교육'이라 함은 회사 주관 소집의 명으로 출장하는 경우를 의미한다. 단, 워크숍(Work-Shop) 및 M.T는 제외한다.</p>
+      <p style="margin:0 0 4px 0;">18.2 &nbsp;전 항에 해당하는 교육목적 출장 시 [별지 3]에서 정하는 바에 따라 이를 지급한다.</p>
+      <p style="margin:0 0 16px 0;">18.3 &nbsp;해외 교육출장은 일반해외출장에 준하여 지급한다.</p>
+
+      <!-- ===== 제5장 부칙 ===== -->
+      <div style="font-size:14px;font-weight:700;text-align:center;margin:8px 0 14px;letter-spacing:4px;">제 5 장 부&nbsp;&nbsp;&nbsp;&nbsp;칙</div>
+
+      <p style="margin:0 0 3px 0;">19.1 &nbsp;이 규정은 2003년 &nbsp;7월 10일부터 시행한다.</p>
+      <p style="margin:0 0 3px 0;">19.2 &nbsp;이 규정은 2006년 &nbsp;1월 &nbsp;1일부터 시행한다.</p>
+      <p style="margin:0 0 3px 0;">19.3 &nbsp;이 규정은 2007년 10월 10일부터 시행한다.</p>
+      <p style="margin:0 0 3px 0;">19.4 &nbsp;이 규정은 2008년 11월 24일부터 시행한다.</p>
+      <p style="margin:0 0 3px 0;">19.5 &nbsp;이 규정은 2010년 &nbsp;7월 20일부터 시행한다.</p>
+      <p style="margin:0 0 24px 0;"><strong>19.6 &nbsp;이 규정은 2026년 &nbsp;1월 &nbsp;1일부터 시행한다.</strong></p>
+
+      <!-- ===== [별지1] 국내출장여비 ===== -->
+      <div style="border-top:2px solid #374151;padding-top:20px;margin-top:8px;">
+        <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px;">
+          <strong style="font-size:13px;">[별지1]&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;국내출장여비</strong>
+          <span style="font-size:11px;color:#6b7280;">&lt;단위:원&gt;</span>
+        </div>
+        <div style="overflow-x:auto;">
+          <table style="width:100%;border-collapse:collapse;font-size:12px;">
+            <thead>
+              <tr style="background:#f3f4f6;">
+                <th style="padding:7px 10px;border:1px solid #9ca3af;text-align:center;white-space:nowrap;">구분/직급</th>
+                <th style="padding:7px 10px;border:1px solid #9ca3af;text-align:center;">교통비</th>
+                <th style="padding:7px 10px;border:1px solid #9ca3af;text-align:center;">숙박비</th>
+                <th style="padding:7px 10px;border:1px solid #9ca3af;text-align:center;">일비</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td style="padding:8px 10px;border:1px solid #9ca3af;text-align:center;font-weight:600;white-space:nowrap;">회&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;장</td>
+                <td rowspan="2" style="padding:8px 10px;border:1px solid #9ca3af;text-align:center;">항공 Business/KTX/새마을호 특실</td>
+                <td rowspan="2" style="padding:8px 10px;border:1px solid #9ca3af;text-align:center;">실비</td>
+                <td style="padding:8px 10px;border:1px solid #9ca3af;text-align:center;font-weight:600;">200,000</td>
+              </tr>
+              <tr>
+                <td style="padding:8px 10px;border:1px solid #9ca3af;text-align:center;font-weight:600;white-space:nowrap;">대표</td>
+                <td style="padding:8px 10px;border:1px solid #9ca3af;text-align:center;font-weight:600;">100,000</td>
+              </tr>
+              <tr>
+                <td style="padding:8px 10px;border:1px solid #9ca3af;text-align:center;font-weight:600;">임&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;원</td>
+                <td style="padding:8px 10px;border:1px solid #9ca3af;text-align:center;">항공/KTX/새마을호 특실</td>
+                <td style="padding:8px 10px;border:1px solid #9ca3af;text-align:center;">실비</td>
+                <td style="padding:8px 10px;border:1px solid #9ca3af;text-align:center;font-weight:600;">80,000</td>
+              </tr>
+              <tr>
+                <td style="padding:8px 10px;border:1px solid #9ca3af;text-align:center;font-weight:600;">직&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;원</td>
+                <td style="padding:8px 10px;border:1px solid #9ca3af;font-size:11.5px;">
+                  • 대중교통 이용 시: 실비 정산<br>
+                  &nbsp;&nbsp;1) KTX, 새마을호, 우등고속을 기준, 긴급을 요할 시 항공기편 이용가능<br><br>
+                  • 자기차량 이용 시: 실비 정산<br>
+                  &nbsp;&nbsp;1) 유류비: 연료비 × 1.5 (감가상각 반영)<br>
+                  &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;- 연료비: 운행거리(km) × 유가 ÷ 연비<br>
+                  &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;· 연비는 승용차 유종별 연비 기준표에 따름<br>
+                  &nbsp;&nbsp;2) 통행료: 전액<br>
+                  &nbsp;&nbsp;3) 주차비: 전액
+                </td>
+                <td style="padding:8px 10px;border:1px solid #9ca3af;text-align:center;">실비<br><span style="font-size:11px;">(100,000)</span></td>
+                <td style="padding:8px 10px;border:1px solid #9ca3af;text-align:center;font-weight:600;">50,000</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <div style="margin-top:8px;font-size:11.5px;line-height:1.85;">
+          ※ (1) 일비는 출장지역 내 교통비, 식대 등 일체를 포함함<br>
+          &nbsp;&nbsp;&nbsp;&nbsp;(2) 자차 이용 시, 유류비 계산 기준은 실제 유가를 반영하여 변동될 수 있음<br>
+          &nbsp;&nbsp;&nbsp;&nbsp;(3) 자차 이용 유류비 증빙은 아래에 따름<br>
+          &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;- 여행거리 : 출발지와 출장지 간 거리, 한국도로공사 또는 민간에서 제공하는 거리 계산 결과<br>
+          &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;단, 경유지가 있는 경우 포함하여 거리 계산<br>
+          &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;- 유가정보 : 출장시작일 기준 유가, 한국석유공사 유가정보서비스(Opinet) 고시된 유가를 적용<br>
+          &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;전기 차량은 환경부 무공해차 통합 누리집 충전 요금, 수소 차량은 산업통상자원부 수소유통정보시스템 등을 적용<br>
+          &nbsp;&nbsp;&nbsp;&nbsp;(4) 숙박비는 실비정산을 원칙으로 하되 직급 구분에 따른 상한선을 초과하지 아니함.<br>
+          &nbsp;&nbsp;&nbsp;&nbsp;(5) 직원 숙박은 2인 1실을 원칙으로 함(남녀 제외)
+        </div>
+
+        <div style="margin-top:18px;margin-bottom:6px;font-size:13px;font-weight:700;">[승용차 유종별 연비/전비 기준표]</div>
+        <div style="overflow-x:auto;">
+          <table style="width:100%;border-collapse:collapse;font-size:12px;text-align:center;">
+            <thead>
+              <tr style="background:#f3f4f6;">
+                <th style="padding:7px 6px;border:1px solid #9ca3af;">구 분</th>
+                <th style="padding:7px 6px;border:1px solid #9ca3af;">휘발유</th>
+                <th style="padding:7px 6px;border:1px solid #9ca3af;">경유</th>
+                <th style="padding:7px 6px;border:1px solid #9ca3af;">LPG</th>
+                <th style="padding:7px 6px;border:1px solid #9ca3af;">하이<br>브리드</th>
+                <th style="padding:7px 6px;border:1px solid #9ca3af;">플러그인<br>하이브리드</th>
+                <th style="padding:7px 6px;border:1px solid #9ca3af;">전기</th>
+                <th style="padding:7px 6px;border:1px solid #9ca3af;">수소</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td style="padding:7px 6px;border:1px solid #9ca3af;text-align:left;">연비<br>(km/L)</td>
+                <td style="padding:7px 6px;border:1px solid #9ca3af;">11.97</td>
+                <td style="padding:7px 6px;border:1px solid #9ca3af;">12.52</td>
+                <td style="padding:7px 6px;border:1px solid #9ca3af;">8.83</td>
+                <td style="padding:7px 6px;border:1px solid #9ca3af;">15.37</td>
+                <td style="padding:7px 6px;border:1px solid #9ca3af;">10.61</td>
+                <td style="padding:7px 6px;border:1px solid #9ca3af;color:#9ca3af;">&nbsp;</td>
+                <td style="padding:7px 6px;border:1px solid #9ca3af;color:#9ca3af;">&nbsp;</td>
+              </tr>
+              <tr style="background:#f9fafb;">
+                <td style="padding:7px 6px;border:1px solid #9ca3af;text-align:left;">전비<br>(km/kwh)</td>
+                <td style="padding:7px 6px;border:1px solid #9ca3af;color:#9ca3af;">&nbsp;</td>
+                <td style="padding:7px 6px;border:1px solid #9ca3af;color:#9ca3af;">&nbsp;</td>
+                <td style="padding:7px 6px;border:1px solid #9ca3af;color:#9ca3af;">&nbsp;</td>
+                <td style="padding:7px 6px;border:1px solid #9ca3af;color:#9ca3af;">&nbsp;</td>
+                <td style="padding:7px 6px;border:1px solid #9ca3af;">2.84</td>
+                <td style="padding:7px 6px;border:1px solid #9ca3af;">5.22</td>
+                <td style="padding:7px 6px;border:1px solid #9ca3af;color:#9ca3af;">&nbsp;</td>
+              </tr>
+              <tr>
+                <td style="padding:7px 6px;border:1px solid #9ca3af;text-align:left;">연비<br>(km/kg)</td>
+                <td style="padding:7px 6px;border:1px solid #9ca3af;color:#9ca3af;">&nbsp;</td>
+                <td style="padding:7px 6px;border:1px solid #9ca3af;color:#9ca3af;">&nbsp;</td>
+                <td style="padding:7px 6px;border:1px solid #9ca3af;color:#9ca3af;">&nbsp;</td>
+                <td style="padding:7px 6px;border:1px solid #9ca3af;color:#9ca3af;">&nbsp;</td>
+                <td style="padding:7px 6px;border:1px solid #9ca3af;color:#9ca3af;">&nbsp;</td>
+                <td style="padding:7px 6px;border:1px solid #9ca3af;color:#9ca3af;">&nbsp;</td>
+                <td style="padding:7px 6px;border:1px solid #9ca3af;">94.9</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- ===== [별지2] 해외출장여비 ===== -->
+      <div style="border-top:2px solid #374151;padding-top:20px;margin-top:24px;">
+        <div style="margin-bottom:10px;font-size:13px;font-weight:700;">[별지2]&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;해외출장여비</div>
+        <div style="overflow-x:auto;">
+          <table style="width:100%;border-collapse:collapse;font-size:11.5px;text-align:center;">
+            <thead>
+              <tr style="background:#f3f4f6;">
+                <th rowspan="3" style="padding:7px 8px;border:1px solid #9ca3af;">구분/직급</th>
+                <th colspan="2" style="padding:7px 8px;border:1px solid #9ca3af;">교통비</th>
+                <th colspan="4" style="padding:7px 8px;border:1px solid #9ca3af;">미주, 유럽 기타(U$)</th>
+                <th colspan="2" style="padding:7px 8px;border:1px solid #9ca3af;">일본(￥)</th>
+                <th rowspan="3" style="padding:7px 8px;border:1px solid #9ca3af;">비고</th>
+              </tr>
+              <tr style="background:#f3f4f6;">
+                <th rowspan="2" style="padding:6px 8px;border:1px solid #9ca3af;">장 거 리</th>
+                <th rowspan="2" style="padding:6px 8px;border:1px solid #9ca3af;">단 거 리</th>
+                <th colspan="2" style="padding:6px 8px;border:1px solid #9ca3af;">갑지</th>
+                <th colspan="2" style="padding:6px 8px;border:1px solid #9ca3af;">을지</th>
+                <th rowspan="2" style="padding:6px 8px;border:1px solid #9ca3af;">숙박비</th>
+                <th rowspan="2" style="padding:6px 8px;border:1px solid #9ca3af;">일비</th>
+              </tr>
+              <tr style="background:#f3f4f6;">
+                <th style="padding:5px 8px;border:1px solid #9ca3af;">숙박비</th>
+                <th style="padding:5px 8px;border:1px solid #9ca3af;">일비</th>
+                <th style="padding:5px 8px;border:1px solid #9ca3af;">숙박비</th>
+                <th style="padding:5px 8px;border:1px solid #9ca3af;">일비</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td style="padding:7px 8px;border:1px solid #9ca3af;font-weight:600;">회&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;장</td>
+                <td colspan="2" style="padding:7px 8px;border:1px solid #9ca3af;">First Class</td>
+                <td colspan="4" style="padding:7px 8px;border:1px solid #9ca3af;">1,500 / 1일</td>
+                <td colspan="2" style="padding:7px 8px;border:1px solid #9ca3af;">150,000 / 1일</td>
+                <td style="padding:7px 8px;border:1px solid #9ca3af;">-</td>
+              </tr>
+              <tr style="background:#f9fafb;">
+                <td style="padding:7px 8px;border:1px solid #9ca3af;font-weight:600;">대&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;표</td>
+                <td style="padding:7px 8px;border:1px solid #9ca3af;">First Class</td>
+                <td style="padding:7px 8px;border:1px solid #9ca3af;">Business<br>Class</td>
+                <td style="padding:7px 8px;border:1px solid #9ca3af;">실비</td>
+                <td style="padding:7px 8px;border:1px solid #9ca3af;">200</td>
+                <td style="padding:7px 8px;border:1px solid #9ca3af;">실비</td>
+                <td style="padding:7px 8px;border:1px solid #9ca3af;">200</td>
+                <td style="padding:7px 8px;border:1px solid #9ca3af;">실비</td>
+                <td style="padding:7px 8px;border:1px solid #9ca3af;">30,000</td>
+                <td style="padding:7px 8px;border:1px solid #9ca3af;"></td>
+              </tr>
+              <tr>
+                <td style="padding:7px 8px;border:1px solid #9ca3af;font-weight:600;">임&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;원</td>
+                <td style="padding:7px 8px;border:1px solid #9ca3af;">Business<br>Class</td>
+                <td style="padding:7px 8px;border:1px solid #9ca3af;">Economy<br>Class</td>
+                <td style="padding:7px 8px;border:1px solid #9ca3af;">실비<br>(200)</td>
+                <td style="padding:7px 8px;border:1px solid #9ca3af;">150</td>
+                <td style="padding:7px 8px;border:1px solid #9ca3af;">실비<br>(180)</td>
+                <td style="padding:7px 8px;border:1px solid #9ca3af;">150</td>
+                <td style="padding:7px 8px;border:1px solid #9ca3af;">실비<br>(25,000)</td>
+                <td style="padding:7px 8px;border:1px solid #9ca3af;">20,000</td>
+                <td style="padding:7px 8px;border:1px solid #9ca3af;"></td>
+              </tr>
+              <tr style="background:#f9fafb;">
+                <td style="padding:7px 8px;border:1px solid #9ca3af;font-weight:600;">직&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;원</td>
+                <td colspan="2" style="padding:7px 8px;border:1px solid #9ca3af;">Economy Class</td>
+                <td style="padding:7px 8px;border:1px solid #9ca3af;">실비<br>(200)</td>
+                <td style="padding:7px 8px;border:1px solid #9ca3af;">100</td>
+                <td style="padding:7px 8px;border:1px solid #9ca3af;">실비<br>(180)</td>
+                <td style="padding:7px 8px;border:1px solid #9ca3af;">100</td>
+                <td style="padding:7px 8px;border:1px solid #9ca3af;">실비<br>(25,000)</td>
+                <td style="padding:7px 8px;border:1px solid #9ca3af;">12,000</td>
+                <td style="padding:7px 8px;border:1px solid #9ca3af;">2인1실</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <div style="margin-top:8px;font-size:11.5px;line-height:1.85;">
+          ※ (1) 연수, 교육, 산업시찰 등을 목적으로 해외출장시 숙박비는 단체 실비 정산함을 원칙으로 함<br>
+          &nbsp;&nbsp;&nbsp;&nbsp;(2) 해외 교육출장은 일반해외출장에 준하여 지급함<br>
+          &nbsp;&nbsp;&nbsp;&nbsp;(3) 일비는 식대, 팁, 통신비, 현지 교통비 등을 포함함<br>
+          &nbsp;&nbsp;&nbsp;&nbsp;(4) 교통비(항공편)의 지급은 비행시간 기준 3시간 미만을 단거리로 함<br>
+          &nbsp;&nbsp;&nbsp;&nbsp;(5) 숙박비는 실비정산을 원칙으로 하되 직급 구분 및 출장지 구분에 따른 상한선을 초과하지 아니함<br>
+          &nbsp;&nbsp;&nbsp;&nbsp;(6) 직원 숙박은 2인 1실을 원칙으로 함(남녀 제외)
+        </div>
+      </div>
+
+      <!-- ===== [별지3] 교육출장여비 ===== -->
+      <div style="border-top:2px solid #374151;padding-top:20px;margin-top:24px;">
+        <div style="margin-bottom:10px;font-size:13px;font-weight:700;">[별지3]&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;교육출장여비</div>
+        <div style="overflow-x:auto;">
+          <table style="width:100%;border-collapse:collapse;font-size:12px;text-align:center;">
+            <thead>
+              <tr style="background:#f3f4f6;">
+                <th colspan="2" style="padding:7px 16px;border:1px solid #9ca3af;text-align:left;">구분</th>
+                <th style="padding:7px 16px;border:1px solid #9ca3af;">교통비</th>
+                <th style="padding:7px 16px;border:1px solid #9ca3af;">숙박비</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td rowspan="2" style="padding:7px 12px;border:1px solid #9ca3af;font-weight:600;">합숙교육</td>
+                <td style="padding:7px 12px;border:1px solid #9ca3af;">개별숙박</td>
+                <td style="padding:7px 12px;border:1px solid #9ca3af;">국내출장기준 적용</td>
+                <td style="padding:7px 12px;border:1px solid #9ca3af;">국내출장기준 적용</td>
+              </tr>
+              <tr style="background:#f9fafb;">
+                <td style="padding:7px 12px;border:1px solid #9ca3af;">숙박제공</td>
+                <td style="padding:7px 12px;border:1px solid #9ca3af;">국내출장기준 적용</td>
+                <td style="padding:7px 12px;border:1px solid #9ca3af;">무</td>
+              </tr>
+              <tr>
+                <td colspan="2" style="padding:7px 12px;border:1px solid #9ca3af;font-weight:600;">당일교육/출퇴근교육</td>
+                <td style="padding:7px 12px;border:1px solid #9ca3af;">국내출장기준 적용</td>
+                <td style="padding:7px 12px;border:1px solid #9ca3af;">무</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <div style="margin-top:8px;font-size:11.5px;">
+          ※ (1) 해외 교육출장은 일반해외출장에 준하여 지급함
+        </div>
+      </div>
+
+    </div>
+
+    <div style="text-align:center;margin-top:28px;">
+      <button onclick="closeRegs()" style="padding:10px 32px;background:#1e3a8a;color:white;border:none;border-radius:8px;font-weight:600;cursor:pointer;font-size:14px;">닫기</button>
+    </div>
+  </div>
+</div>
+
+</body>
+</html>

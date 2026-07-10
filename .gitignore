@@ -1,0 +1,18 @@
+# 비밀키/환경변수 (실제 키 값이 들어있는 파일 - 절대 커밋하지 않음)
+.env
+.dev.vars
+
+# Python (route-distance-app/backend)
+venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Node / Cloudflare Workers (cf-worker)
+node_modules/
+.wrangler/
+
+# OS/에디터 잡동사니
+.DS_Store
+Thumbs.db
+*.log

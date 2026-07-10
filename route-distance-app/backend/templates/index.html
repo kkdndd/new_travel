@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>자동차 경로 거리 계산기</title>
+
+<!-- Tailwind CSS (개발용 CDN) -->
+<script src="https://cdn.tailwindcss.com"></script>
+
+<!--
+  Kakao Maps JavaScript SDK
+  appkey는 서버(main.py)가 요청 시점에 .env의 KAKAO_JS_KEY 값을 템플릿에 주입합니다.
+  이 파일 자체(정적 소스)에는 실제 키 값이 들어있지 않습니다.
+-->
+<script type="text/javascript" src="https://dapi.kakao.com/v2/maps/sdk.js?appkey={{ kakao_js_key }}"></script>
+
+<style>
+  #map { height: 100%; width: 100%; }
+  .suggestion-item:hover { background-color: #eff6ff; }
+</style>
+</head>
+<body class="bg-gray-50 min-h-screen">
+
+  <div class="max-w-5xl mx-auto p-4 md:p-8">
+    <header class="mb-6">
+      <h1 class="text-2xl md:text-3xl font-bold text-gray-800">자동차 경로 거리 계산기</h1>
+      <p class="text-gray-500 mt-1 text-sm">출발지, 경유지, 목적지를 입력하면 자동차 경로와 거리를 계산해드립니다. (Kakao Map 기반)</p>
+    </header>
+
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+      <!-- 입력 패널 -->
+      <div class="md:col-span-1 bg-white rounded-xl shadow p-5 space-y-4 h-fit">
+
+        <div class="relative">
+          <label class="block text-sm font-medium text-gray-700 mb-1">출발지</label>
+          <input id="origin-input" type="text" placeholder="출발지 주소/장소를 입력하세요"
+                 class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-400" />
+          <ul id="origin-suggestions"
+              class="absolute z-20 w-full bg-white border border-gray-200 rounded-lg shadow mt-1 hidden max-h-56 overflow-y-auto"></ul>
+        </div>
+
+        <!-- 경유지들이 동적으로 추가되는 영역 -->
+        <div id="waypoints-container" class="space-y-4"></div>
+
+        <button id="add-waypoint-btn" type="button"
+                class="w-full text-sm text-blue-600 hover:text-blue-700 border border-dashed border-blue-300 rounded-lg py-2 hover:bg-blue-50 transition">
+          + 경유지 추가 (<span id="waypoint-count">0</span>/<span id="waypoint-max">{{ max_waypoints }}</span>)
+        </button>
+
+        <div class="relative">
+          <label class="block text-sm font-medium text-gray-700 mb-1">목적지</label>
+          <input id="destination-input" type="text" placeholder="목적지 주소/장소를 입력하세요"
+                 class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-400" />
+          <ul id="destination-suggestions"
+              class="absolute z-20 w-full bg-white border border-gray-200 rounded-lg shadow mt-1 hidden max-h-56 overflow-y-auto"></ul>
+        </div>
+
+        <button id="route-btn"
+                class="w-full bg-blue-600 hover:bg-blue-700 text-white font-medium py-2.5 rounded-lg transition disabled:opacity-50 disabled:cursor-not-allowed">
+          경로 찾기
+        </button>
+
+        <div id="error-box" class="hidden text-sm text-red-600 bg-red-50 border border-red-200 rounded-lg p-3"></div>
+
+        <div id="result-box" class="hidden bg-blue-50 border border-blue-100 rounded-lg p-4 space-y-1">
+          <p class="text-sm text-gray-500">예상 거리 (편도)</p>
+          <p id="distance-text" class="text-2xl font-bold text-blue-700"></p>
+          <p class="text-sm text-gray-500 mt-2">예상 소요 시간 (편도)</p>
+          <p id="duration-text" class="text-lg font-semibold text-gray-700"></p>
+          <p id="round-trip-text" class="text-xs text-gray-500 mt-2 pt-2 border-t border-blue-100"></p>
+        </div>
+      </div>
+
+      <!-- 지도 패널 -->
+      <div class="md:col-span-2 bg-white rounded-xl shadow overflow-hidden" style="height: 520px;">
+        <div id="map"></div>
+      </div>
+    </div>
+
+    <footer class="text-xs text-gray-400 mt-6">
+      주소 검색 · 경로 계산 · 지도: Kakao (카카오 로컬 API / 카카오모빌리티 길찾기 API / Kakao Maps).
+    </footer>
+  </div>
+
+<script>
+  window.MAX_WAYPOINTS = {{ max_waypoints }};
+</script>
+<script src="/static/app.js"></script>
+</body>
+</html>
